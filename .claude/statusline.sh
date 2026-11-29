@@ -17,7 +17,6 @@ red=$'\e[38;2;248;113;113m'
 yellow=$'\e[38;2;250;204;21m'
 green=$'\e[38;2;74;222;128m'
 violet=$'\e[38;2;167;139;250m'
-teal=$'\e[38;2;45;212;191m'
 
 compact() {
   local slashes=${1//[^\/]/}
@@ -46,22 +45,20 @@ if info=$(git -C "$cwd" rev-parse --path-format=absolute --show-prefix --git-com
 
   branch=$(git -C "$cwd" symbolic-ref --short -q HEAD || git -C "$cwd" rev-parse --short -q HEAD)
   glyph=⎇
-  branch_color=$violet
   if [ -n "$worktree" ]; then
     glyph=⧉
-    branch_color=$teal
     [ "$branch" = "worktree-$worktree" ] && branch=$worktree
     server=$(systemctl --user show --property=ActiveState --property=Description "dev-server-$repo-$worktree" 2>/dev/null)
     case $server in
       *ActiveState=active*)
         url=${server#*Description=}
-        parts[SERVER]="${teal}${url%%$'\n'*}${reset}"
+        parts[SERVER]="${violet}${url%%$'\n'*}${reset}"
         [ "$branch" = "$worktree" ] && branch=
         ;;
     esac
   fi
   [ ${#branch} -gt 28 ] && branch="${branch:0:27}…"
-  [ -n "$branch" ] && parts[BRANCH]="${branch_color}${glyph} ${branch}${reset}"
+  [ -n "$branch" ] && parts[BRANCH]="${violet}${glyph} ${branch}${reset}"
 else
   case $cwd in
     "$HOME" | "$HOME"/*) loc="~${cwd#"$HOME"}" ;;
