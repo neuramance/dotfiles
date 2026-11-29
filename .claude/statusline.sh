@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+shopt -s extglob
+readonly HOST=0 PLACE=1 BRANCH=2 SERVER=3 MODEL=4 CONTEXT=5
 IFS=$'\x1f' read -r cwd model pct worktree < <(jq -r '[
   .workspace.current_dir // .cwd // "",
   .model.display_name // .model.id // "",
@@ -29,7 +31,7 @@ host_color=$muted
 [ "$host" = i9 ] && host_color=$red
 user_color=$'\e[38;2;56;189;248m'
 [ "$EUID" -eq 0 ] && user_color=$red
-out="${user_color}${USER:-$(id -un)}${muted}@${bold}${host_color}${host}${reset} "
+parts[HOST]="${user_color}${USER:-$(id -un)}${muted}@${bold}${host_color}${host}${reset}"
 
 export GIT_OPTIONAL_LOCKS=0
 if info=$(git -C "$cwd" rev-parse --path-format=absolute --show-prefix --git-common-dir 2>/dev/null); then
@@ -39,8 +41,8 @@ if info=$(git -C "$cwd" rev-parse --path-format=absolute --show-prefix --git-com
   repo=${repo##*/}
   repo=${repo%.git}
   [ "$common" = "$HOME/.git" ] && repo="~"
-  out+="${bold}${text}${repo}${reset}"
-  [ -n "$prefix" ] && out+="${muted}/$(compact "${prefix%/}")${reset}"
+  parts[PLACE]="${bold}${text}${repo}${reset}"
+  [ -n "$prefix" ] && parts[PLACE]+="${muted}/$(compact "${prefix%/}")${reset}"
 
   branch=$(git -C "$cwd" symbolic-ref --short -q HEAD || git -C "$cwd" rev-parse --short -q HEAD)
   glyph=⎇
@@ -49,25 +51,23 @@ if info=$(git -C "$cwd" rev-parse --path-format=absolute --show-prefix --git-com
     glyph=⧉
     branch_color=$teal
     [ "$branch" = "worktree-$worktree" ] && branch=$worktree
-  fi
-  [ ${#branch} -gt 28 ] && branch="${branch:0:27}…"
-  [ -n "$branch" ] && out+=" ${branch_color}${glyph} ${branch}${reset}"
-
-  if [ -n "$worktree" ]; then
     server=$(systemctl --user show --property=ActiveState --property=Description "dev-server-$repo-$worktree" 2>/dev/null)
     case $server in
       *ActiveState=active*)
         url=${server#*Description=}
-        out+=" ${muted}${url%%$'\n'*}${reset}"
+        parts[SERVER]="${teal}${url%%$'\n'*}${reset}"
+        [ "$branch" = "$worktree" ] && branch=
         ;;
     esac
   fi
+  [ ${#branch} -gt 28 ] && branch="${branch:0:27}…"
+  [ -n "$branch" ] && parts[BRANCH]="${branch_color}${glyph} ${branch}${reset}"
 else
   case $cwd in
     "$HOME" | "$HOME"/*) loc="~${cwd#"$HOME"}" ;;
     *) loc=$cwd ;;
   esac
-  out+="${bold}${text}$(compact "$loc")${reset}"
+  parts[PLACE]="${bold}${text}$(compact "$loc")${reset}"
 fi
 
 name=${model#Claude }
@@ -82,14 +82,23 @@ case $family in
   Fable) model_color=$'\e[38;2;244;114;182m' ;;
   *) model_color=$text ;;
 esac
-out+=" ${model_color}${short}${reset}"
-case $model in *1M*) out+="${muted}·1M${reset}" ;; esac
+parts[MODEL]="${model_color}${short}${reset}"
+case $model in *1M*) parts[MODEL]+="${muted}·1M${reset}" ;; esac
 
 if [ -n "$pct" ]; then
   level=$green
   [ "$pct" -ge 70 ] && level=$yellow
   [ "$pct" -ge 90 ] && level=$red
-  out+=" ${level}${pct}%${reset}"
+  parts[CONTEXT]="${level}${pct}%${reset}"
 fi
 
-printf '%s' "$out"
+if [ -n "${COLUMNS:-}" ]; then
+  for dropped in BRANCH MODEL PLACE HOST CONTEXT; do
+    line=${parts[*]}
+    visible=${line//$'\e['*([0-9;])m/}
+    [ ${#visible} -le $((COLUMNS - 4)) ] && break
+    unset "parts[$dropped]"
+  done
+fi
+
+printf '%s' "${parts[*]}"
