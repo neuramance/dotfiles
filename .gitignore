@@ -64,11 +64,9 @@
 !.local/bin/
 !.local/bin/wifi-speed
 !.local/bin/open-remote
-!.local/bin/local-state
 !.local/bin/turbo-gate
 !Library/
 !Library/LaunchAgents/
-!Library/LaunchAgents/io.github.neuramance.local-state.plist
 !Library/LaunchAgents/io.github.neuramance.i9-tunnel.plist
 !Library/LaunchAgents/io.github.neuramance.agent-sounds.plist
 !Library/LaunchAgents/io.github.neuramance.agent-sounds-tunnel.plist
