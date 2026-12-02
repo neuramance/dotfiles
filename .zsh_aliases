@@ -62,10 +62,14 @@ alias i9eth="ssh i9eth"
 alias echopath='print -l $path'
 
 # Claude Code
-alias ccd="claude --dangerously-skip-permissions"
+function ccd {
+  local -a slack
+  (( ${argv[(I)--slack]} )) && slack=(--settings '{"enabledPlugins":{"slack@claude-plugins-official":true}}')
+  claude --dangerously-skip-permissions "${slack[@]}" "${(@)argv:#--slack}"
+}
 cdw() {
   local name
-  (( $# )) || { name=$(~/.claude/worktree-name.sh) || return; set -- $name }
+  [[ -z $1 || $1 == -* ]] && { name=$(~/.claude/worktree-name.sh) || return; set -- $name "$@" }
   ccd -w "$@"
 }
 alias ccdw='ccd -w "$(date +%y%m%d-%H%M%S)-$(od -An -N2 -tx1 /dev/urandom | tr -d " ")"'

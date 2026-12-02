@@ -80,6 +80,10 @@ The user's signed-in Chrome on their Mac (`claude-in-chrome`) exists only in a s
 
 A project's existing browser suite or script runs the browser that project pins. Never download a browser (`playwright install`, Puppeteer's Chromium, Chrome for Testing) and never pass `--no-sandbox`.
 
+## Slack
+
+The Slack plugin is off by default, so its tools (`slack_*`) and skills exist only in a session started with `--slack`, an option of `ccd` and `cdw`. When the work needs Slack and they are absent, ask the user to exit and resume this conversation with `ccd --resume --slack` instead of working around it.
+
 ## Quality gates are one-way
 
 A red gate (linter, ceiling, verify script, hook) means the work is not done: report the failing output. Fix the code. Never loosen a ceiling, add a suppression or per-file override, widen ignores, loosen counting options, weaken a gate or its hooks, or bypass with --no-verify. Over a ceiling, extract along a real seam. Change a check only when independent evidence proves it defective.
