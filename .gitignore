@@ -65,6 +65,7 @@
 !.local/bin/wifi-speed
 !.local/bin/open-remote
 !.local/bin/turbo-gate
+!.local/bin/herdr-fork-install
 !Library/
 !Library/LaunchAgents/
 !Library/LaunchAgents/io.github.neuramance.i9-tunnel.plist

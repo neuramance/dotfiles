@@ -46,6 +46,9 @@ command = 'printf "Close tab? [y/N] "; stty -icanon -echo; case $(dd bs=1 count=
 sidebar_collapsed_mode = "hidden"
 agent_panel_sort = "priority"
 prompt_new_tab_name = false
+status_indicators = "symbols"
+show_agent_status_on_tabs = true
+tab_padding = 0
 
 [ui.sound]
 enabled = false

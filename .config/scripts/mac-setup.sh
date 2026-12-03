@@ -44,7 +44,7 @@ if [[ -x "$HOME/.local/bin/herdr" ]]; then
   echo "herdr already installed."
 else
   echo "Installing herdr..."
-  curl -fsSL --max-time 60 https://herdr.dev/install.sh | sh
+  "$HOME/.local/bin/herdr-fork-install"
 fi
 
 # --- Global npm CLIs -------------------------------------------------------
