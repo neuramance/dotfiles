@@ -47,8 +47,11 @@ sidebar_collapsed_mode = "hidden"
 agent_panel_sort = "priority"
 prompt_new_tab_name = false
 status_indicators = "symbols"
+blocked_status_icon = "?"
 show_agent_status_on_tabs = true
+show_terminal_title_on_tabs = true
 tab_padding = 0
+new_tab_button = false
 
 [ui.sound]
 enabled = false
