@@ -1,11 +1,10 @@
 {
-  "colorScheme": "light",
-  "enableTelemetry": false,
-  "model": "Gemini 3.8 Flash (High)",
+  "model": "Gemini 4 Neon (Medium)",
+  "modelProvider": "gemini",
   "runningLightSpeed": "fast",
   "statusLine": {
     "type": "command",
-    "command": "/Users/w/.claude/statusline.sh",
+    "command": "~/.gemini/antigravity-cli/statusline.sh",
     "enabled": true
   },
   "toolPermission": "always-proceed",
@@ -18,6 +17,7 @@
     "/Users/w/code/macstate",
     "/Users/w/Downloads",
     "/Users/w/code/heila_port",
-    "/home/w"
+    "/home/w",
+    "/home/w/code/ul"
   ]
 }

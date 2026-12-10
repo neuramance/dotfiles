@@ -75,6 +75,57 @@ cdw() {
 alias ccdw='ccd -w "$(date +%y%m%d-%H%M%S)-$(od -An -N2 -tx1 /dev/urandom | tr -d " ")"'
 alias clup="claude update"
 
+agd() { agy --dangerously-skip-permissions "$@"; }
+agw() {
+  local info prefix common main head name wt created=0
+  info=$(git rev-parse --path-format=absolute --show-prefix --git-common-dir) || return
+  prefix=${info%%$'\n'*}
+  common=${info#*$'\n'}
+  main=${common%/.git}
+  head=$(git rev-parse HEAD) || return
+  if [[ -z $1 || $1 == -* ]]; then
+    name=$(~/.claude/worktree-name.sh) || return
+  else
+    name=$1
+    shift
+  fi
+  wt=$main/.claude/worktrees/$name
+  if [[ ! -d $wt ]]; then
+    if git -C "$main" show-ref --verify --quiet "refs/heads/worktree-$name"; then
+      git -C "$main" worktree add "$wt" "worktree-$name" || return
+    elif git -C "$main" show-ref --verify --quiet "refs/heads/$name"; then
+      git -C "$main" worktree add "$wt" "$name" || return
+    else
+      git -C "$main" worktree add -b "worktree-$name" "$wt" "$head" || return
+      created=1
+    fi
+  fi
+  (
+    zmodload -F zsh/system p:sysparams
+    local rc=0
+    cleanup() {
+      trap - EXIT HUP TERM
+      if (( created )) && [[ -d $wt && -z $(git -C "$wt" status --porcelain 2>/dev/null) && $(git -C "$wt" rev-parse HEAD 2>/dev/null) == $head ]]; then
+        command -v systemctl >/dev/null 2>&1 && systemctl --user stop "dev-server-${main:t}-$name" 2>/dev/null
+        git -C "$main" worktree remove --force "$wt" >/dev/null 2>&1 &&
+          git -C "$main" branch -d "worktree-$name" >/dev/null 2>&1
+      fi
+      return 0
+    }
+    trap cleanup EXIT
+    trap 'exit 129' HUP
+    trap 'exit 143' TERM
+    trap ':' INT QUIT
+    cd "$wt/${prefix%/}" 2>/dev/null || cd "$wt" || exit
+    ~/.claude/hooks/dev-server.sh --ensure "$wt" "$sysparams[pid]" || true
+    agd "$@"
+    rc=$?
+    exit $rc
+  )
+}
+alias agdw='agw "$(date +%y%m%d-%H%M%S)-$(od -An -N2 -tx1 /dev/urandom | tr -d " ")"'
+alias agup="agy update"
+
 alias senv="source .venv/bin/activate"
 
 # Local-only overrides (machine-specific aliases, etc.)

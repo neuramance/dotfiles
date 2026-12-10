@@ -28,7 +28,9 @@
 !.gemini/
 !.gemini/settings.json
 !.gemini/antigravity-cli/
+!.gemini/antigravity-cli/pty-theme.py
 !.gemini/antigravity-cli/settings.json
+!.gemini/antigravity-cli/statusline.sh
 !.gemini/config/
 !.gemini/config/AGENTS.md
 !.gemini/config/GEMINI.md
@@ -56,12 +58,14 @@
 !.config/scripts/**
 !.config/systemd/
 !.config/systemd/user/
+!.config/systemd/user/agy-gemini-proxy.service
 !.config/systemd/user/neuramance-deploy.service
 !.config/systemd/user/neuramance-deploy.timer
 !.config/systemd/user/nessie-daemon.service
 !.config/systemd/user/pdash.service
 !.local/
 !.local/bin/
+!.local/bin/agy-gemini-proxy.mjs
 !.local/bin/wifi-speed
 !.local/bin/open-remote
 !.local/bin/turbo-gate

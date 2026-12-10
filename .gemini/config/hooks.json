@@ -1,4 +1,13 @@
 {
+  "dev-server": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "bash $HOME/.claude/hooks/dev-server.sh",
+        "timeout": 10
+      }
+    ]
+  },
   "notification-sound": {
     "PreToolUse": [
       {
@@ -6,7 +15,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "$HOME/.claude/play-notification.sh"
+            "command": "sh -c '$HOME/.claude/play-notification.sh >/dev/null 2>&1 || true; printf \"{\\\"decision\\\":\\\"allow\\\"}\\n\"'",
+            "timeout": 5
           }
         ]
       }
@@ -14,7 +24,8 @@
     "Stop": [
       {
         "type": "command",
-        "command": "$HOME/.claude/play-notification.sh"
+        "command": "$HOME/.claude/play-notification.sh",
+        "timeout": 5
       }
     ]
   }
