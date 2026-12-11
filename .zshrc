@@ -61,14 +61,37 @@ typeset -gA AGY_ANSI_PALETTE=(
   15 '#f8fafc'
 )
 agy() {
-  local k seq="" rst="" REPLY
+  local k seq="" rst="" REPLY arg subcmd="" interactive=1 skip_next=0
   local -a run=(command agy)
-  if [[ -t 0 && -t 1 && ${1:-} != (models|usage|update|help|changelog|mcp|plugin|plugins|conversations|agent|agents|acp|login|logout|install) ]] && (( ! ${argv[(I)(-p|--print|--prompt|-v|--version|-h|--help)]} )); then
+  for arg in "$@"; do
+    if (( skip_next )); then
+      skip_next=0
+      continue
+    fi
+    case $arg in
+      --) break ;;
+      -p|--print|--prompt|-p=*|--print=*|--prompt=*|-v|--version|-h|--help)
+        interactive=0
+        break
+        ;;
+      --add-dir|--agent|--conversation|-r|--resume|--effort|--input-format|--json-schema|--log-file|--mode|--model|--output-format|--print-timeout|--project|--prompt-interactive|-i|--settings)
+        skip_next=1
+        ;;
+      -*) ;;
+      *)
+        subcmd=$arg
+        break
+        ;;
+    esac
+  done
+  if (( interactive )) && [[ -t 0 && -t 1 && $subcmd != (models|usage|update|help|changelog|mcp|plugin|plugins|conversations|agent|agents|acp|login|logout|install|remote-control|mic-serve) ]]; then
     for k in ${(nk)AGY_ANSI_PALETTE}; do
       seq+=$'\e]4;'${k}';'${AGY_ANSI_PALETTE[$k]}$'\e\\'
       rst+=$'\e]104;'${k}$'\e\\'
     done
-    run=(env AGY_OSC_SET=$seq AGY_OSC_RST=$rst python3 "$HOME/.gemini/antigravity-cli/pty-theme.py" "${commands[agy]}")
+    local -a herdr_env=()
+    [[ ${HERDR_ENV:-} == 1 && -z ${TMUX:-} && -z ${STY:-} ]] && herdr_env=(HERDR_AGENT=agy AGY_CLI_OSC94=on)
+    run=(env "${herdr_env[@]}" AGY_OSC_SET=$seq AGY_OSC_RST=$rst python3 "$HOME/.gemini/antigravity-cli/pty-theme.py" "${commands[agy]}")
   fi
   local base_url
   if zmodload -F zsh/net/tcp b:ztcp 2>/dev/null && ztcp 127.0.0.1 47182 2>/dev/null; then

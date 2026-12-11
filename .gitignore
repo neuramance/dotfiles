@@ -44,9 +44,12 @@
 !.gemini/antigravity-cli/
 !.gemini/antigravity-cli/pty-theme.py
 !.gemini/antigravity-cli/statusline.sh
+!.gemini/antigravity-cli/title.sh
 !.gemini/config/
 !.gemini/config/AGENTS.md
 !.gemini/config/GEMINI.md
+!.gemini/config/hooks/
+!.gemini/config/hooks/herdr-agent-state.sh
 !.gemini/config/hooks.json
 !.gemini/config/mcp_config.json
 !.gemini/config/skills

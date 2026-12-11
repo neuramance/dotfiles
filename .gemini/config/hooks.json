@@ -2,30 +2,39 @@
   "dev-server": {
     "SessionStart": [
       {
-        "type": "command",
         "command": "bash $HOME/.claude/hooks/dev-server.sh",
-        "timeout": 10
+        "timeout": 10,
+        "type": "command"
+      }
+    ]
+  },
+  "herdr": {
+    "PreInvocation": [
+      {
+        "command": "bash $HOME/.gemini/config/hooks/herdr-agent-state.sh session",
+        "timeout": 10,
+        "type": "command"
       }
     ]
   },
   "notification-sound": {
     "PreToolUse": [
       {
-        "matcher": "ask_question",
         "hooks": [
           {
-            "type": "command",
             "command": "sh -c '$HOME/.claude/play-notification.sh >/dev/null 2>&1 || true; printf \"{\\\"decision\\\":\\\"allow\\\"}\\n\"'",
-            "timeout": 5
+            "timeout": 5,
+            "type": "command"
           }
-        ]
+        ],
+        "matcher": "ask_question"
       }
     ],
     "Stop": [
       {
-        "type": "command",
         "command": "$HOME/.claude/play-notification.sh",
-        "timeout": 5
+        "timeout": 5,
+        "type": "command"
       }
     ]
   }

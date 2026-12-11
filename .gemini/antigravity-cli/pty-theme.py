@@ -70,7 +70,7 @@ SINGLE_SGR_RE = re.compile(rb"\x1b\[([0-9;:]+)m")
 TOKEN_RE = re.compile(
     rb"\x1b\]8;[^;\x07\x1b]*;([^\x07\x1b]*)(?:\x07|\x1b\\)|\x1b\[([0-9;:]*)m"
 )
-TAIL_RE = re.compile(rb"\x1b(?:\[[0-9;:]*|\]8;[^\x07\x1b]{0,512})?\Z")
+TAIL_RE = re.compile(rb"\x1b(?:\[[0-9;:]*|\]8;[^\x07\x1b]{0,512}\x1b?)?\Z")
 
 
 def coalesce_sgr(match: re.Match[bytes]) -> bytes:
@@ -164,6 +164,7 @@ def main() -> int:
 
     pid = os.fork()
     if pid == 0:
+        os.environ.pop("HERDR_AGENT", None)
         os.close(master_fd)
         os.setsid()
         fcntl.ioctl(slave_fd, termios.TIOCSCTTY, 0)
