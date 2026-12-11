@@ -16,8 +16,8 @@ Produce an evidence-backed account of what on i9 is broken, at risk, or wasteful
 
 ## 1. Collect
 
-- Read `known-state.md`: host facts, the exposure baseline, accepted decisions, and any open findings. They change how signals are judged.
-- Run `scripts/snapshot.sh`: read-only, about 10 seconds, every daemon or filesystem call bounded by `timeout -v`, which prints a line when it fires. It needs passwordless `sudo -n` and stops without it, because partial data reads as absence. It is the inventory, not the audit: follow each signal it raises with targeted commands until its cause is known.
+- Read `known-state.md` and, when present, `known-state.local.md`: host facts, the exposure baseline, accepted decisions, and any open findings. They change how signals are judged.
+- Run `scripts/snapshot.sh`: read-only, about 10 seconds, every daemon or filesystem call bounded by `timeout -v`, which prints a line when it fires. It requires non-interactive `sudo -n` and stops without it, because partial data reads as absence. It is the inventory, not the audit: follow each signal it raises with targeted commands until its cause is known.
 - For history behind a current reading, such as a past load spike, read `sar` (sysstat samples every 10 minutes): `sar -q`, `sar -r`, `sar -d`.
 - Batch independent follow-up commands in parallel. Give every command a timeout.
 
@@ -65,7 +65,7 @@ i9 is remote and its only uplink is Wi-Fi. Treat every netplan, networkd, ufw, o
 - Fix the cause at the layer that produces it: the retention policy rather than a one-off deletion, the hook rather than the log.
 - Use the upgrade-safe mechanism for that layer. Find a file's package with `dpkg -S`. Override a package file with `dpkg-divert --local --rename` to a path its consumer does not scan; never edit or delete it. Change units through `systemctl edit` drop-ins and daemons through their own files under `/etc`. After touching a package's files, `dpkg --verify <package>` must stay clean.
 - Rerun the same reproduction with a check that can fail, and report the counts before and after: a filter that matches nothing, such as `-p err` on a service that logs at info, proves nothing. Confirm the affected service still works.
-- Record each lasting system change in `known-state.md` with its date, reason, verification, and rollback command: nothing else tracks `/etc` on i9, apart from the few files `known-state.md` says `/root/server-setup/setup.sh` writes. Record a decision that something is deliberate, or a finding awaiting the user, the same way, and delete entries whose subject is gone. Changes to tracked dotfiles follow that repository's conventions. The repository is public, and its `pre-commit` hook refuses a tailnet name, a credential, or an IPv4 address other than loopback and the public resolvers: name devices and networks in `known-state.md`, not their addresses, and never bypass the hook.
+- Record each lasting system change with its date, reason, verification, and rollback command, and delete entries whose subject is gone. The dotfiles repository is public and git ignores `known-state.local.md`: write host security posture, firewall/ACL baselines, cloud or account IDs, internal/client services, other users, and open findings only in `known-state.local.md`, never in `known-state.md`. Changes to tracked dotfiles follow that repository's conventions and must pass its `pre-commit` hook without bypassing it.
 
 ## 6. Report
 

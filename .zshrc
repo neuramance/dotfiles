@@ -29,8 +29,6 @@ export PATH="$BUN_INSTALL/bin:$PATH"
 autoload -Uz compinit && compinit -C -d "$HOME/.cache/zcompdump"
 [ -s "$HOME/.bun/_bun" ] && source "$HOME/.bun/_bun"
 
-sb() { [ -d ~/code/sb/"$1" ] || gh repo clone "superbuilders/$1" ~/code/sb/"$1" -- --filter=blob:none; cd ~/code/sb/"$1"; }
-
 # fzf
 command -v fzf >/dev/null && source <(fzf --zsh)
 
@@ -72,10 +70,12 @@ agy() {
     done
     run=(env AGY_OSC_SET=$seq AGY_OSC_RST=$rst python3 "$HOME/.gemini/antigravity-cli/pty-theme.py" "${commands[agy]}")
   fi
-  local base_url=https://tfy.promptlens.trilogy.com/gemini/gemini-primary/proxy
+  local base_url
   if zmodload -F zsh/net/tcp b:ztcp 2>/dev/null && ztcp 127.0.0.1 47182 2>/dev/null; then
     ztcp -c $REPLY
     base_url=http://127.0.0.1:47182
+  else
+    base_url=${${TFY_BASE_URL:?set TFY_BASE_URL in ~/.zsh_secrets}%/}/gemini/gemini-primary/proxy
   fi
   GEMINI_API_KEY=${TFY_API_KEY:?} GOOGLE_GEMINI_BASE_URL=$base_url "${run[@]}" "$@"
 }

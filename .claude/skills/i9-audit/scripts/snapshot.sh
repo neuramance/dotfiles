@@ -7,7 +7,7 @@ shopt -s nullglob
 section() { printf '\n== %s\n' "$1"; }
 
 if ! sudo -n true 2>/dev/null; then
-  echo "snapshot: needs passwordless sudo; without it other users' processes, sockets and logs are invisible"
+  echo "snapshot: needs non-interactive sudo; without it other processes, sockets and logs are invisible"
   exit 1
 fi
 

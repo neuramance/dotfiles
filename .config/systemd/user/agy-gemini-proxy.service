@@ -6,7 +6,7 @@ After=network-online.target
 Type=simple
 WorkingDirectory=%h
 Environment=PATH=%h/.local/share/mise/shims:%h/.local/bin:/usr/local/bin:/usr/bin:/bin
-ExecStart=%h/.local/share/mise/shims/node %h/.local/bin/agy-gemini-proxy.mjs
+ExecStart=:/bin/sh -c 'set -e; if [ -z "${AGY_GEMINI_UPSTREAM:-}" ] && [ -z "${TFY_BASE_URL:-}" ]; then TFY_BASE_URL=$(. "$HOME/.zsh_secrets" && printf "%%s" "${TFY_BASE_URL:?}"); export TFY_BASE_URL; fi; exec "$HOME/.local/share/mise/shims/node" "$HOME/.local/bin/agy-gemini-proxy.mjs"'
 Restart=always
 RestartSec=2
 TimeoutStopSec=10

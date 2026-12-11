@@ -8,7 +8,7 @@
 	<array>
 		<string>/bin/bash</string>
 		<string>-c</string>
-		<string>exec &gt;"$HOME/Library/Logs/agy-gemini-proxy.log" 2&gt;&amp;1; export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"; exec node "$HOME/.local/bin/agy-gemini-proxy.mjs"</string>
+		<string>exec &gt;"$HOME/Library/Logs/agy-gemini-proxy.log" 2&gt;&amp;1; set -e; export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"; if [ -z "${AGY_GEMINI_UPSTREAM:-}" ] &amp;&amp; [ -z "${TFY_BASE_URL:-}" ]; then TFY_BASE_URL=$(. "$HOME/.zsh_secrets" &amp;&amp; printf "%s" "${TFY_BASE_URL:?}"); export TFY_BASE_URL; fi; exec node "$HOME/.local/bin/agy-gemini-proxy.mjs"</string>
 	</array>
 	<key>RunAtLoad</key>
 	<true/>

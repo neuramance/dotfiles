@@ -3,10 +3,14 @@ import https from "node:https";
 
 const LISTEN_HOST = "127.0.0.1";
 const LISTEN_PORT = Number(process.env.AGY_GEMINI_PROXY_PORT || 47182);
-const UPSTREAM = new URL(
+const upstreamRaw =
   process.env.AGY_GEMINI_UPSTREAM ||
-    "https://tfy.promptlens.trilogy.com/gemini/gemini-primary/proxy",
-);
+  (process.env.TFY_BASE_URL &&
+    `${process.env.TFY_BASE_URL.replace(/\/+$/, "")}/gemini/gemini-primary/proxy`);
+if (!upstreamRaw) {
+  throw new Error("Set AGY_GEMINI_UPSTREAM or TFY_BASE_URL");
+}
+const UPSTREAM = new URL(upstreamRaw);
 const UPSTREAM_BASE_PATH = UPSTREAM.pathname.replace(/\/+$/, "");
 const UPSTREAM_TIMEOUT_MS = 300_000;
 
