@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+import argparse
+import glob
+import os
+import subprocess
+import sys
+import time
+
+
+def active_paths() -> set[str]:
+    paths: set[str] = set()
+    for entry in os.listdir("/proc"):
+        if not entry.isdigit():
+            continue
+        try:
+            paths.add(os.readlink(f"/proc/{entry}/cwd"))
+        except OSError:
+            pass
+        try:
+            with open(f"/proc/{entry}/cmdline", "rb") as f:
+                raw = f.read().decode("utf-8", "ignore")
+            for token in raw.split("\0"):
+                if "/.claude/worktrees/" in token:
+                    paths.add(token)
+        except OSError:
+            pass
+    return paths
+
+
+def is_referenced(worktree_path: str, live_paths: set[str]) -> bool:
+    prefix = worktree_path.rstrip("/") + "/"
+    for p in live_paths:
+        if p == worktree_path or p.startswith(prefix) or worktree_path in p:
+            return True
+    return False
+
+
+def default_branch_ref(repo: str) -> str | None:
+    try:
+        ref = subprocess.check_output(
+            ["git", "-C", repo, "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+            timeout=10,
+        ).strip()
+        if ref:
+            return ref
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        pass
+    for candidate in ("main", "master", "staging"):
+        res = subprocess.run(
+            ["git", "-C", repo, "rev-parse", "--verify", "--quiet", candidate],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=10,
+        )
+        if res.returncode == 0:
+            return candidate
+    return None
+
+
+def parse_worktrees(repo: str) -> list[dict[str, str]]:
+    out = subprocess.check_output(
+        ["git", "-C", repo, "worktree", "list", "--porcelain"],
+        text=True,
+        timeout=30,
+    )
+    items: list[dict[str, str]] = []
+    cur: dict[str, str] = {}
+    for line in out.splitlines():
+        if line.startswith("worktree "):
+            if cur:
+                items.append(cur)
+            cur = {"path": line[9:]}
+        elif line.startswith("HEAD "):
+            cur["head"] = line[5:]
+        elif line.startswith("branch "):
+            cur["branch"] = line[7:]
+        elif line == "locked":
+            cur["locked"] = "1"
+    if cur:
+        items.append(cur)
+    return items
+
+
+def prune_repo(repo: str, min_age_sec: float, live_paths: set[str], dry_run: bool) -> tuple[int, int]:
+    wt_root = os.path.join(repo, ".claude", "worktrees")
+    if not os.path.isdir(wt_root):
+        return (0, 0)
+    base_ref = default_branch_ref(repo)
+    if not base_ref:
+        return (0, 0)
+    now = time.time()
+    removed = 0
+    skipped = 0
+    for wt in parse_worktrees(repo):
+        path = wt.get("path", "")
+        if not path.startswith(wt_root + "/"):
+            continue
+        if wt.get("locked") or is_referenced(path, live_paths):
+            skipped += 1
+            continue
+        if not os.path.isdir(path):
+            continue
+        if (now - os.path.getmtime(path)) < min_age_sec:
+            skipped += 1
+            continue
+        if os.path.exists(os.path.join(path, "out")):
+            skipped += 1
+            continue
+        head = wt.get("head", "")
+        if not head:
+            skipped += 1
+            continue
+        merged = subprocess.run(
+            ["git", "-C", repo, "merge-base", "--is-ancestor", head, base_ref],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=15,
+        )
+        if merged.returncode != 0:
+            skipped += 1
+            continue
+        try:
+            status = subprocess.check_output(
+                ["git", "-C", path, "status", "--porcelain"],
+                text=True,
+                timeout=30,
+            ).strip()
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            skipped += 1
+            continue
+        if status:
+            skipped += 1
+            continue
+        if dry_run:
+            print(f"would remove {path}")
+            removed += 1
+            continue
+        res = subprocess.run(
+            ["git", "-C", repo, "worktree", "remove", path],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=120,
+        )
+        if res.returncode != 0:
+            skipped += 1
+            continue
+        branch = wt.get("branch", "")
+        if branch.startswith("refs/heads/"):
+            short = branch[len("refs/heads/"):]
+            subprocess.run(
+                ["git", "-C", repo, "branch", "-d", short],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=15,
+            )
+        removed += 1
+    if not dry_run:
+        subprocess.run(
+            ["git", "-C", repo, "worktree", "prune"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=30,
+        )
+    return (removed, skipped)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--min-age-days", type=float, default=7.0)
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+    min_age_sec = args.min_age_days * 86400.0
+    live_paths = active_paths()
+    total_removed = 0
+    total_skipped = 0
+    for git_entry in sorted(glob.glob(os.path.expanduser("~/code/*/.git"))):
+        repo = os.path.dirname(git_entry)
+        r, s = prune_repo(repo, min_age_sec, live_paths, args.dry_run)
+        if r or s:
+            print(f"{repo}: removed={r} kept={s}")
+        total_removed += r
+        total_skipped += s
+    print(f"total: removed={total_removed} kept={total_skipped}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

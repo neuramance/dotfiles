@@ -1,0 +1,8 @@
+[Unit]
+Description=Prune stale clean merged git worktrees under ~/code
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/worktree-prune --min-age-days 7
+Nice=10
+IOSchedulingClass=idle

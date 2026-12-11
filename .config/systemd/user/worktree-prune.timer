@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily pruning of stale clean merged git worktrees under ~/code
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

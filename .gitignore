@@ -63,6 +63,8 @@
 !.config/systemd/user/neuramance-deploy.timer
 !.config/systemd/user/nessie-daemon.service
 !.config/systemd/user/pdash.service
+!.config/systemd/user/worktree-prune.service
+!.config/systemd/user/worktree-prune.timer
 !.local/
 !.local/bin/
 !.local/bin/agy-gemini-proxy.mjs
@@ -70,6 +72,7 @@
 !.local/bin/open-remote
 !.local/bin/turbo-gate
 !.local/bin/herdr-fork-install
+!.local/bin/worktree-prune
 !Library/
 !Library/LaunchAgents/
 !Library/LaunchAgents/io.github.neuramance.i9-tunnel.plist

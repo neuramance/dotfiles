@@ -110,5 +110,4 @@ Facts and decisions that earlier audits recorded, which change how audit signals
 
 ## Open findings
 
-- 2026-12-11: `dev-companion-ul.service` restarts every 5 minutes (`NativeAwsRejected: Your OneLogin session has expired`) while `dev-server-ul-{berry,frost,larch}.service` run; requires interactive browser approval via `pnpm aws login` in `/home/w/code/ul`.
 - 2026-12-11: `heila`'s throwaway test cluster manifest `/home/heila/.local/var/toolchain-pg/15437/cluster.json` still dates from `2026-11-26` (PostgreSQL 18.6, inferred from mtime prior to the 2026-12-08 upgrade); left untouched because it belongs to `heila`.
