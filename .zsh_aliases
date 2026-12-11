@@ -100,6 +100,26 @@ agw() {
       created=1
     fi
   fi
+  if [[ -f $main/.worktreeinclude ]]; then
+    local line pat src dest
+    while IFS= read -r line || [[ -n $line ]]; do
+      line=${line%$'\r'}
+      [[ -z $line || $line == \#* || $line == \!* ]] && continue
+      if [[ $line == /* ]]; then
+        pat=${line#/}
+      elif [[ $line == */* ]]; then
+        pat=$line
+      else
+        pat="**/$line"
+      fi
+      for src in "$main"/${~pat}(N-.); do
+        [[ $src == $main/.claude/* || $src == */node_modules/* ]] && continue
+        dest=$wt/${src#$main/}
+        [[ -e $dest || -L $dest ]] && continue
+        mkdir -p "${dest:h}" && ln -s "$src" "$dest"
+      done
+    done < "$main/.worktreeinclude"
+  fi
   (
     zmodload -F zsh/system p:sysparams
     local rc=0
