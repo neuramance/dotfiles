@@ -2,7 +2,6 @@
 jq -r '
   (
     if (.tool_confirmation_pending == true)
-       or (.agent_state == "reviewing")
        or (.agent_state == "authenticating")
        or ((.subagents // []) | any(.status == "waiting")) then "◐"
     elif (.agent_state == "working")
