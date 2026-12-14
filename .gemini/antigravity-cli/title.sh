@@ -7,8 +7,8 @@ jq -r '
     elif (.agent_state == "working")
          or (.agent_state == "tool_use")
          or (.agent_state == "initializing")
-         or ((.subagents // []) | any(.status == "running"))
-         or ((.task_count // 0) > 0) then "⠋"
+         or ((.subagents // []) | any(.status == "running")) then "⠋"
+    elif ((.task_count // 0) > 0) then "◎"
     else "✳"
     end
   ) as $glyph
