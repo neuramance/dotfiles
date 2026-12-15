@@ -90,6 +90,7 @@
 !.local/bin/agy-gemini-proxy.mjs
 !.local/bin/chrome-bridge-receive
 !.local/bin/gmail
+!.local/bin/slack
 !.local/bin/wifi-speed
 !.local/bin/open-remote
 !.local/bin/turbo-gate
@@ -98,6 +99,8 @@
 !.local/share/
 !.local/share/gmail-cli/
 !.local/share/gmail-cli/gmail.ts
+!.local/share/slack-cli/
+!.local/share/slack-cli/slack.ts
 !Library/
 !Library/LaunchAgents/
 !Library/LaunchAgents/io.github.neuramance.i9-tunnel.plist
