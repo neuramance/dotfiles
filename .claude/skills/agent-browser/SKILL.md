@@ -50,13 +50,28 @@ chrome-devtools stop
 
 Always run `chrome-devtools stop` when done.
 
+## MacBook Signed-In Chrome (via `chrome-bridge`)
+
+When a task requires the user's personal signed-in Chrome on their MacBook (e.g., Google Cloud Console, SSO logins, or live visual watching), check that `~/.config/google-chrome/DevToolsActivePort` exists (populated by `~/.local/bin/chrome-bridge-receive` over the `127.0.0.1:9222` bridge from `chrome://inspect/#remote-debugging` on the MacBook), then attach with `chrome-devtools` CLI (or `/browser` in `agy`):
+
+```sh
+S="cafe-0001" # hex digits and dashes only
+chrome-devtools start --autoConnect --sessionId "$S" --idleTimeout 15m --redactNetworkHeaders --backgroundNewPages
+chrome-devtools --sessionId "$S" list_pages
+chrome-devtools --sessionId "$S" take_snapshot <pageId>
+chrome-devtools --sessionId "$S" click <pageId> <uid>
+chrome-devtools --sessionId "$S" fill <pageId> <uid> "<value>"
+chrome-devtools --sessionId "$S" stop
+```
+
+- Always pass `--sessionId <hex-id>` (hex digits and dashes only), `--idleTimeout 15m`, `--redactNetworkHeaders`, and `--backgroundNewPages`, and run `chrome-devtools --sessionId "$S" stop` when finished (this disconnects cleanly without closing the user's browser).
+- On first attach, Chrome on the MacBook prompts the user to click **Allow** for remote debugging.
+
 ## Rules & Boundaries
 
 - **Never** run `agent-browser install` or download a browser; `~/.agent-browser/config.json` pins
   `/usr/bin/google-chrome`.
 - **Never** pass `--no-sandbox` or bind any browser/stream port to `0.0.0.0` or the tailnet.
-- **Never** sign into a user's personal accounts in headless Chrome on i9 (use the project's test account only). When a
-  task requires the user's personal signed-in Chrome on their MacBook (e.g., SSO logins), use `/browser`
-  (which connects over the remote-debugging bridge whenever `chrome://inspect/#remote-debugging` is enabled
-  on the MacBook).
+- **Never** sign into a user's personal accounts in headless Chrome on i9 (use the project's test account only). Use the
+  MacBook `chrome-bridge` workflow above (or `/browser` in `agy`) when personal signed-in sessions are needed.
 - **Never** run `agent-browser --auto-connect` against a live user Chrome instance (known upstream bug `#2947`).

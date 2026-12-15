@@ -2,6 +2,7 @@
 !.agents/
 !.agents/skills/
 !.agents/skills/agent-browser
+!.agents/skills/gmail
 !.agents/skills/i9-audit
 !.agents/skills/m4-audit
 !.agents/skills/repo-metrics
@@ -27,7 +28,11 @@
 !.claude/skills/agent-browser/**
 !.claude/skills/compile-swarm-proposal/
 !.claude/skills/compile-swarm-proposal/**
+!.claude/skills/gmail/
+!.claude/skills/gmail/**
 !.claude/skills/i9-audit/
+!.claude/skills/gmail/
+!.claude/skills/gmail/**
 !.claude/skills/i9-audit/**
 !.claude/skills/m4-audit/
 !.claude/skills/m4-audit/**
@@ -83,11 +88,16 @@
 !.local/
 !.local/bin/
 !.local/bin/agy-gemini-proxy.mjs
+!.local/bin/chrome-bridge-receive
+!.local/bin/gmail
 !.local/bin/wifi-speed
 !.local/bin/open-remote
 !.local/bin/turbo-gate
 !.local/bin/herdr-fork-install
 !.local/bin/worktree-prune
+!.local/share/
+!.local/share/gmail-cli/
+!.local/share/gmail-cli/gmail.ts
 !Library/
 !Library/LaunchAgents/
 !Library/LaunchAgents/io.github.neuramance.i9-tunnel.plist

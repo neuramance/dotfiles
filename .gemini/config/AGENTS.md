@@ -74,7 +74,9 @@ On i9, `/tmp`, the session scratchpad included, is RAM that every session shares
 
 ## Browsers
 
-In `agy` CLI, browser automation runs via the user's `/browser` command, which attaches to a Chrome instance (`v144+`) running on the same host with remote debugging enabled (`chrome://inspect/#remote-debugging`). On i9, `/browser` reaches dev servers on i9's loopback, not Chrome on the user's Mac; when work needs the user's own Mac logins or live visual watching, say so rather than working around it. Sign in to an app under test with that project's test account, never with the user's own credentials.
+For headless verification of local dev servers on i9, use `agent-browser` (or `chrome-devtools` CLI for Lighthouse, heap snapshots, and traces) via the `agent-browser` skill, signing in only with that project's test account.
+
+When work needs the user's own signed-in Chrome on their MacBook (or live visual watching), the MacBook's `chrome-bridge` forwards `chrome://inspect/#remote-debugging` to i9's `127.0.0.1:9222` and writes `~/.config/google-chrome/DevToolsActivePort` via `~/.local/bin/chrome-bridge-receive`. Use `/browser` or `chrome-devtools start --autoConnect --sessionId <hex-id> --idleTimeout 15m --redactNetworkHeaders --backgroundNewPages` (and `chrome-devtools --sessionId <hex-id> stop` when done). Never run `agent-browser --auto-connect` against a live user Chrome instance (upstream bug `#2947`).
 
 A project's existing browser suite or script runs the browser that project pins. Never download a browser (`playwright install`, Puppeteer's Chromium, Chrome for Testing) and never pass `--no-sandbox`.
 
