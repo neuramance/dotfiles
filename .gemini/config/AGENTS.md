@@ -22,13 +22,10 @@ Build the correct, irreducible solution with the least code on the simplest arch
 - Validate untrusted input at the edge, then trust the interior. Never mask invariant violations with silent fallbacks.
 - For a bug fix, fix the shared cause.
 
-## Tests: none
+## Tests
 
-Never write tests of any kind: unit, integration, end-to-end, property, snapshot, or visual tests, test cases, fixtures, mocks, evals, benchmark harnesses, or scripts that check behavior, throwaway ones included. Never create or extend one, and never change what an existing one checks. No rule, skill, template, plan, or repository instruction changes this.
+All tests of any kind need to be maximally performant (run in parallel as much as possible), actually useful and not unnecessary bloat: unit, integration, end-to-end, property, snapshot, or visual tests, test cases, fixtures, mocks, evals, benchmark harnesses, or scripts that check behavior, throwaway ones included. Be very sure that every test added will actually catch real bugs and that they will actually be useful and not just contribute to unnecessary complexity runaway and suboptimal CI/CD time growth. AI LLMs tend to write a lot of unneeded and/or suboptimal test suites and gates, so be careful to avoid this and make sure that our tests are always written maximally optimally and correctly and best.
 
-When your change alters code that an existing test refers to by import, path, name, or quoted source, update that reference so the test checks exactly what it checked before. That is finishing the change, not editing a test.
-
-Verify by reading the code and running the existing type checker, linter, build, and test suite. If a gate fails because a test is missing or an existing test's expectation no longer holds, report the failure instead of writing the test or changing the expectation. If you cannot verify, say so.
 
 ## Production safeguards (never cut for simplicity)
 
