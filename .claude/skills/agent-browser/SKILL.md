@@ -33,8 +33,7 @@ agent-browser --session "$S" close
   `read_file`.
 - Also built in: `vitals`, `a11y`, `react tree|inspect|renders`, `network har start|stop`, `diff screenshot`, and
   `record start|stop` (MP4/WebM).
-- For long multi-step exploratory browsing, delegate to a subagent so intermediate snapshots stay out of the main
-  context.
+- For long multi-step exploratory browsing or repetitive clicking/scraping, delegate to a `flash` subagent so intermediate snapshots stay out of main context and each step runs in ~1s instead of ~6s.
 
 ## Specialist: `chrome-devtools` CLI (Lighthouse, heap snapshots, trace insights)
 
@@ -52,20 +51,31 @@ Always run `chrome-devtools stop` when done.
 
 ## MacBook Signed-In Chrome (via `chrome-bridge`)
 
-When a task requires the user's personal signed-in Chrome on their MacBook (e.g., Google Cloud Console, SSO logins, or live visual watching), check that `~/.config/google-chrome/DevToolsActivePort` exists (populated by `~/.local/bin/chrome-bridge-receive` over the `127.0.0.1:9222` bridge from `chrome://inspect/#remote-debugging` on the MacBook), then attach with `chrome-devtools` CLI (or `/browser` in `agy`):
+When a task requires the user's personal signed-in Chrome on their MacBook (e.g., Google Cloud Console, SSO logins, or live visual watching), check that `~/.config/google-chrome/DevToolsActivePort` exists (populated by `~/.local/bin/chrome-bridge-receive` over the `127.0.0.1:9222` bridge from `chrome://inspect/#remote-debugging` on the MacBook), then attach with `chrome-devtools` CLI (fastest for deterministic/scripted steps) or `/browser` in `agy` (best for open-ended visual exploration or video recording):
 
 ```sh
-S="cafe-0001" # hex digits and dashes only
-chrome-devtools start --autoConnect --sessionId "$S" --idleTimeout 15m --redactNetworkHeaders --backgroundNewPages
-chrome-devtools --sessionId "$S" list_pages
-chrome-devtools --sessionId "$S" take_snapshot <pageId>
-chrome-devtools --sessionId "$S" click <pageId> <uid>
-chrome-devtools --sessionId "$S" fill <pageId> <uid> "<value>"
-chrome-devtools --sessionId "$S" stop
+export CHROME_DEVTOOLS_SESSION_ID="cafe-0001"
+chrome-devtools start --autoConnect --idleTimeout 15m --redactNetworkHeaders --backgroundNewPages
+chrome-devtools list_pages
+chrome-devtools new_page https://example.com
+chrome-devtools select_page <pageId> --bringToFront
+chrome-devtools navigate_page <pageId> --type url --url https://example.com
+chrome-devtools take_snapshot <pageId>
+chrome-devtools take_screenshot <pageId> --filePath /path/to/out.png
+chrome-devtools click <pageId> <uid> --includeSnapshot
+chrome-devtools fill <pageId> <uid> "<value>" --includeSnapshot
+chrome-devtools evaluate_script --pageId <pageId> '() => ({ title: document.title })'
+chrome-devtools list_console_messages <pageId>
+chrome-devtools list_network_requests <pageId>
+chrome-devtools close_page <pageId>
+chrome-devtools stop
 ```
 
-- Always pass `--sessionId <hex-id>` (hex digits and dashes only), `--idleTimeout 15m`, `--redactNetworkHeaders`, and `--backgroundNewPages`, and run `chrome-devtools --sessionId "$S" stop` when finished (this disconnects cleanly without closing the user's browser).
-- On first attach, Chrome on the MacBook prompts the user to click **Allow** for remote debugging.
+- **Session ID & cleanup:** `--sessionId` (or `CHROME_DEVTOOLS_SESSION_ID`) must contain hex digits and dashes only. Always start with `--autoConnect --idleTimeout 15m --redactNetworkHeaders --backgroundNewPages`, and run `chrome-devtools stop` when the overall task finishes (disconnects cleanly without closing Chrome).
+- **Keep one session warm across turns:** each fresh `start --autoConnect` triggers a macOS Chrome **Allow** prompt. Keep the same `CHROME_DEVTOOLS_SESSION_ID` alive across follow-up turns instead of calling `start`/`stop` per turn.
+- **Chain actions in one shell call:** run multiple `chrome-devtools` commands in a single shell invocation and use `evaluate_script --pageId <pageId>` to batch DOM reads/writes instead of burning an LLM turn per click.
+- **Focusing new tabs:** do not pass `--background=false` to `new_page` when the daemon was started with `--backgroundNewPages`; call `select_page <pageId> --bringToFront` instead.
+- **`/browser` subagent:** reuse an existing `/browser` subagent via `send_message` for follow-ups (avoids re-attaching and re-prompting **Allow**), and use `Model: "flash"` for mechanical multi-step browsing.
 
 ## Rules & Boundaries
 

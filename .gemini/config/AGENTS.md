@@ -73,7 +73,9 @@ On i9, `/tmp`, the session scratchpad included, is RAM that every session shares
 
 For headless verification of local dev servers on i9, use `agent-browser` (or `chrome-devtools` CLI for Lighthouse, heap snapshots, and traces) via the `agent-browser` skill, signing in only with that project's test account.
 
-When work needs the user's own signed-in Chrome on their MacBook (or live visual watching), the MacBook's `chrome-bridge` forwards `chrome://inspect/#remote-debugging` to i9's `127.0.0.1:9222` and writes `~/.config/google-chrome/DevToolsActivePort` via `~/.local/bin/chrome-bridge-receive`. Use `/browser` or `chrome-devtools start --autoConnect --sessionId <hex-id> --idleTimeout 15m --redactNetworkHeaders --backgroundNewPages` (and `chrome-devtools --sessionId <hex-id> stop` when done). Never run `agent-browser --auto-connect` against a live user Chrome instance (upstream bug `#2947`).
+When work needs the user's own signed-in Chrome on their MacBook (or live visual watching), the MacBook's `chrome-bridge` forwards `chrome://inspect/#remote-debugging` to i9's `127.0.0.1:9222` and writes `~/.config/google-chrome/DevToolsActivePort` via `~/.local/bin/chrome-bridge-receive`. Use `chrome-devtools` CLI (keeping one warm `CHROME_DEVTOOLS_SESSION_ID` across turns with `--autoConnect --idleTimeout 15m --redactNetworkHeaders --backgroundNewPages`, chaining steps in one shell call, and calling `stop` when the task finishes) or `/browser` (reusing the active subagent via `send_message` for follow-ups so Chrome does not re-prompt **Allow**). Never run `agent-browser --auto-connect` against a live user Chrome instance (upstream bug `#2947`).
+
+For repetitive multi-step browser loops (clicking, form-filling, scraping, or exploratory browsing), batch steps (`agent-browser batch`, chained `chrome-devtools` calls, or `evaluate_script`) and delegate to a `flash` subagent so intermediate snapshots stay out of main context and per-step latency stays low.
 
 A project's existing browser suite or script runs the browser that project pins. Never download a browser (`playwright install`, Puppeteer's Chromium, Chrome for Testing) and never pass `--no-sandbox`.
 

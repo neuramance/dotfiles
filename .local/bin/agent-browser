@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+mkdir -p "$HOME/.cache/agent-browser/tmp"
+export TMPDIR="$HOME/.cache/agent-browser/tmp"
+export AGENT_BROWSER_NO_VERSION_CHECK=1
+unset CI
+exec "$HOME/.local/share/mise/shims/agent-browser" "$@"

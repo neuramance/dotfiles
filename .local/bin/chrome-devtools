@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+mkdir -p "$HOME/.cache/chrome-devtools/tmp"
+export TMPDIR="$HOME/.cache/chrome-devtools/tmp"
+export CHROME_DEVTOOLS_MCP_NO_USAGE_STATISTICS=1
+export CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS=1
+exec "$HOME/.local/share/mise/shims/chrome-devtools" "$@"

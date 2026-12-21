@@ -87,8 +87,10 @@
 !.config/systemd/user/worktree-prune.timer
 !.local/
 !.local/bin/
+!.local/bin/agent-browser
 !.local/bin/agy-gemini-proxy.mjs
 !.local/bin/chrome-bridge-receive
+!.local/bin/chrome-devtools
 !.local/bin/gmail
 !.local/bin/slack
 !.local/bin/wifi-speed
