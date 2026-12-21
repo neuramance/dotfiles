@@ -14,21 +14,23 @@ and wrapped in `~/.local/bin/` to use i9's system `/usr/bin/google-chrome`, keep
 Run `agent-browser skills get core` (or `agent-browser --help`) if you need full syntax. Core loop:
 
 ```sh
-# Use a named session per task/worktree so parallel agents never collide
 S="check-$$"
-agent-browser --session "$S" open http://127.0.0.1:3073
-agent-browser --session "$S" snapshot -i -c
-agent-browser --session "$S" click @e1 --observe
-agent-browser --session "$S" console
-agent-browser --session "$S" errors
-agent-browser --session "$S" network requests
+agent-browser --session "$S" batch --bail \
+  "open http://127.0.0.1:3073" \
+  "snapshot -i -c"
+agent-browser --session "$S" batch --bail \
+  "click @e1" \
+  "diff snapshot" \
+  "console" \
+  "errors" \
+  "network requests"
 agent-browser --session "$S" screenshot --annotate /path/to/out.png
 agent-browser --session "$S" close
 ```
 
 - Always close your session (`agent-browser --session "$S" close`) when finished.
-- Prefer `snapshot -i -c` (`@e1` refs) and `--observe` post-action deltas over full DOM dumps; use `batch` to pipeline
-  multiple steps in one shell call.
+- Prefer `snapshot -i -c` (`@e1` refs) and `diff snapshot` for post-action deltas over full DOM dumps; use `batch --bail`
+  to pipeline multiple steps in one shell call (note: `click` rejects unknown flags like `--observe`).
 - For SVG/canvas UI verification, use `screenshot --annotate` (draws numbered hitbox labels) and inspect the PNG with
   `read_file`.
 - Also built in: `vitals`, `a11y`, `react tree|inspect|renders`, `network har start|stop`, `diff screenshot`, and
@@ -41,9 +43,10 @@ Use only when you need Lighthouse audits, memory/heap snapshot diffing, source-m
 performance trace insights:
 
 ```sh
+export CHROME_DEVTOOLS_SESSION_ID="cafe-0001"
 chrome-devtools start --headless --isolated --executablePath /usr/bin/google-chrome --no-performance-crux
 chrome-devtools new_page http://127.0.0.1:3073
-chrome-devtools lighthouse_audit 0
+chrome-devtools lighthouse_audit <pageId>
 chrome-devtools stop
 ```
 
