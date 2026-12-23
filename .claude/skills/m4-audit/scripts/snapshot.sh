@@ -104,18 +104,18 @@ echo " NOW%  AVG%    MiB    PID USER         AGE  ROOT"
     children[$3] = children[$3] " " pid
     $1 = $2 = $3 = $4 = $5 = $6 = $7 = ""
     cmd[pid] = substr($0, 8)
-    if (pid == 1 || cmd[pid] ~ /^([^ ]*\/herdr server$|tmux|\/Users\/[^\/]+\/Library\/Application Support\/iTerm2\/iTermServer)|\/(Terminal|Ghostty)\.app\/Contents\/MacOS\/[^\/]*$/) hub[pid] = 1
+    if (pid == 1 || cmd[pid] ~ /^([^ ]*\/herdr server( |$)|tmux|\/Users\/[^\/]+\/Library\/Application Support\/iTerm2\/iTermServer)|\/(Terminal|Ghostty)\.app\/Contents\/MacOS\/[^\/]*$/) hub[pid] = 1
   }
   END {
     printf "%5.0f %5s %6.0f %6s %-9.9s %7s  %s\n", cpu[0], "-", mem[0], 0, "root", "-", "kernel_task (the kernel; not in ps)"
     for (pid in parent) if (pid != 1 && (hub[parent[pid]] || hub[pid])) { root[pid] = 1; walk(pid, pid) }
     for (pid in root) {
-      detached = parent[pid] == 1 && uid[pid] == me && !(pid in job) && cmd[pid] !~ /\.(app|appex|xpc)\// && cmd[pid] !~ /^\/(System|usr|Library\/Apple)\//
+      detached = !hub[pid] && parent[pid] == 1 && uid[pid] == me && !(pid in job) && cmd[pid] !~ /\.(app|appex|xpc)\// && cmd[pid] !~ /^\/(System|usr|Library\/Apple)\//
       average = elapsed[pid] ? 100 * life[pid] / elapsed[pid] : 0
       if (now[pid] < 5 && average < 5 && mib[pid] < 500 && !detached) continue
       name = label(pid)
       printf "%5.0f %5.1f %6.0f %6s %-9.9s %7s  %s%.110s\n", now[pid], average, mib[pid], pid, owner, age(elapsed[pid]),
-        detached ? "[detached] " : hub[pid] ? "[hub] " : "", name
+        hub[pid] ? "[hub] " : detached ? "[detached] " : "", name
     }
   }' | sort -rn
 echo "zombies: $(bounded 10 ps -axo stat= | grep -c '^Z')"
@@ -180,10 +180,14 @@ for plist in "$HOME"/Library/LaunchAgents/*.plist /Library/LaunchAgents/*.plist 
   note=""
   if label=$(plutil -extract Label raw "$plist" 2>/dev/null); then
     program=$(plutil -extract Program raw "$plist" 2>/dev/null || plutil -extract ProgramArguments.0 raw "$plist" 2>/dev/null)
-    [[ -z $program || -e $program ]] || note=" MISSING PROGRAM $program"
+    if [[ -z $program ]]; then
+      note=" (no program)"
+    elif [[ ! -e $program ]]; then
+      note=" MISSING PROGRAM $program"
+    fi
   else
     label=$(basename "$plist" .plist)
-    note=" (plist unreadable)"
+    note=" (empty or unreadable plist)"
   fi
   printf '  %-42s %-6s %s%s\n' "$label" "${domain%%/*}" "$(bounded 10 launchctl print "$domain/$label" 2>&1 | awk -F' = ' '
     NR == 1 {first = $0}
@@ -281,6 +285,7 @@ fi
 section security
 echo "FileVault: $(bounded 10 fdesetup status | head -1) $(bounded 10 csrutil status) Gatekeeper: $(bounded 10 spctl --status)"
 bounded 10 /usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate --getstealthmode --getallowsigned | paste -sd' ' -
+echo "AirDrop DiscoverableMode: $(bounded 10 defaults read com.apple.sharingd DiscoverableMode 2>&1 | tail -1)"
 echo "screen saver idleTime: $(bounded 10 defaults -currentHost read com.apple.screensaver idleTime 2>&1 | tail -1) (0 is never);\
  $(bounded 10 sysadminctl -screenLock status 2>&1 | sed -n 's/.*screenLock delay is/screen lock delay/p')"
 echo "sshd effective settings: $(bounded 10 /usr/sbin/sshd -G |
@@ -297,7 +302,7 @@ bounded 10 defaults read /Library/Preferences/com.apple.SoftwareUpdate | awk '
   }
   END {print "automatic updates:" line}'
 echo "pending software updates:"
-bounded 90 softwareupdate -l | sed -n 's/^[[:space:]]*Title: /  /p; s/^No new software available.*/  none/p'
+bounded 30 softwareupdate -l | sed -n 's/^[[:space:]]*Title: /  /p; s/^No new software available.*/  none/p; s/^Didn.*response.*/  unreachable/p'
 
 section disk
 bounded 10 df -h -T apfs,hfs,exfat,msdos | awk 'NR == 1 || / \/System\/Volumes\/Data$/ || / \/Volumes\//'
@@ -313,7 +318,11 @@ section docker
 docker_status=$(bounded 20 docker desktop status --format json | jq -r '.Status // empty')
 echo "Docker Desktop engine: ${docker_status:-unknown} (stopped includes Resource Saver's idle shutdown)"
 settings="$HOME/Library/Group Containers/group.com.docker/settings-store.json"
-[[ -f $settings ]] && echo "non-default VM settings: $(jq -c 'with_entries(select(.key | test("(?i)memory|cpu|swap|disk|saver|pause|virtualiz|rosetta|vmm|kube")))' "$settings")"
+if [[ -r $settings ]]; then
+  echo "non-default VM settings: $(jq -c 'with_entries(select(.key | test("(?i)memory|cpu|swap|disk|saver|pause|virtualiz|rosetta|vmm|kube")))' "$settings" 2>/dev/null || echo '(unreadable)')"
+elif [[ -f $settings ]]; then
+  echo "non-default VM settings: (unreadable: App Data Protection)"
+fi
 for image in "$HOME"/Library/Containers/com.docker.docker/Data/vms/*/data/Docker.raw; do
   printf '%s: %s GiB allocated of %s GiB apparent\n' "$image" "$(bounded 30 du -k "$image" | awk '{printf "%.0f", $1 / 1048576}')" \
     "$(stat -f %z "$image" | awk '{printf "%.0f", $1 / 1073741824}')"
@@ -343,3 +352,60 @@ extra=$(for repo in "$HOME"/code/*/; do
     awk -v repo="${repo%/}" '/^worktree / {n++} /^prunable/ {p++} END {if (n > 1 || p) printf "%-44s worktrees=%d prunable=%d\n", repo, n, p}'
 done)
 echo "${extra:-no repository has extra or prunable worktrees}"
+
+section startup
+echo "enabled BTM login apps & app-bundled helpers (UID $me):"
+{
+  bounded 10 launchctl print-disabled "gui/$me" 2>/dev/null | sed 's/^/DIS /'
+  bounded 15 sfltool dumpbtm 2>/dev/null | sed 's/^/BTM /'
+} | awk -v me="$me" '
+  function flush() {
+    if (!in_uid || !enabled) return
+    if (type ~ /^(app|login item|agent) /) {
+      lbl = ident; sub(/^[0-9]+\./, "", lbl)
+      flags = ""
+      if (lbl in dis) flags = flags " [launchctl:disabled]"
+      if (type ~ /^app / && url ~ /^\//) {
+        if (system("test -e \"" url "\"") != 0) flags = flags " MISSING APP"
+      }
+      tshort = type; sub(/ \(0x.*/, "", tshort)
+      printf "  %-10s %-36s %s%s\n", tshort, name, lbl, flags
+      count++
+    }
+  }
+  $1 == "DIS" && $0 ~ /=> disabled$/ {
+    s = $0; sub(/^DIS[[:space:]]*"/, "", s); sub(/" => disabled$/, "", s); dis[s] = 1; next
+  }
+  $1 == "BTM" && $0 ~ /^BTM  Records for UID / {
+    flush(); in_uid = ($0 ~ ("UID " me " ")); enabled = 0; name = type = ident = url = ""; next
+  }
+  !in_uid {next}
+  $0 ~ /^BTM  +#[0-9]+:$/ {flush(); enabled = 0; name = type = ident = url = ""; next}
+  $0 ~ /^BTM +Name: / {name = $0; sub(/^BTM +Name: /, "", name); next}
+  $0 ~ /^BTM +Type: / {type = $0; sub(/^BTM +Type: /, "", type); next}
+  $0 ~ /^BTM +Disposition: / {enabled = ($0 ~ /\[enabled,/); next}
+  $0 ~ /^BTM +Identifier: / {ident = $0; sub(/^BTM +Identifier: /, "", ident); next}
+  $0 ~ /^BTM +URL: / {url = $0; sub(/^BTM +URL: /, "", url); next}
+  END {flush(); if (!count) print "  none"}
+'
+
+section hygiene
+missing_markers=()
+for dir in "$HOME/Library/Caches" "$HOME/Library/pnpm" "$HOME/.cache" "$HOME/.bun" "$HOME/.npm" "$HOME/.cargo" "$HOME/.rustup" "$HOME/.elan" "$HOME/code"; do
+  [[ -d $dir && ! -e "$dir/.metadata_never_index" ]] && missing_markers+=("$dir")
+done
+echo "Spotlight .metadata_never_index missing: ${missing_markers[*]:-none}"
+broken_links=$(bounded 10 find "$HOME/.local/bin" /opt/homebrew/bin "$HOME/.config" "$HOME/.claude" "$HOME/.gemini" "$HOME/.agents" -maxdepth 3 -type l ! -exec test -e {} \; -print 2>/dev/null)
+echo "broken symlinks: $([[ -n $broken_links ]] && printf '\n%s' "$broken_links" | sed 's/^/  /' || echo none)"
+stale_paths=$(for f in /etc/paths.d/*; do
+  [[ ${f##*/} == 10-cryptex || ${f##*/} == 10-pmk-global ]] && continue
+  while IFS= read -r entry; do
+    [[ -n $entry && ! -d $entry ]] && printf '  %s -> %s\n' "$f" "$entry"
+  done < "$f"
+done)
+echo "stale /etc/paths.d entries: $([[ -n $stale_paths ]] && printf '\n%s' "$stale_paths" || echo none)"
+third_party_kexts=$(bounded 10 kmutil showloaded --list-only 2>/dev/null | awk 'NR > 1 && $6 !~ /^com\.apple\./ {print $6}')
+echo "third-party kexts: ${third_party_kexts:-none}"
+echo "system extensions: $(bounded 10 systemextensionsctl list 2>/dev/null | awk '/activated enabled/ {printf "%s ", $4} END {if (!NR) printf "unavailable"}')"
+outdated=$(bounded 15 env HOMEBREW_NO_AUTO_UPDATE=1 brew outdated --quiet 2>/dev/null | awk 'NF {n++} END {print n + 0}')
+echo "outdated Homebrew packages: ${outdated:-unavailable}"
