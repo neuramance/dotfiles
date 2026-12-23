@@ -20,6 +20,8 @@ surface_dim = "#b0b0b0"
 overlay0 = "#ffffff"
 overlay1 = "#ffffff"
 yellow = "#ff8e00"
+teal = "#14b8a6"
+mauve = "#a855f7"
 
 [keys]
 prefix = "backtick"
@@ -50,6 +52,7 @@ status_indicators = "symbols"
 blocked_status_icon = "?"
 show_agent_status_on_tabs = true
 show_terminal_title_on_tabs = true
+show_endpoint_indicator_on_tabs = true
 tab_padding = 0
 new_tab_button = false
 
