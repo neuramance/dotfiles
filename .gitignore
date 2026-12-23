@@ -65,6 +65,8 @@
 .config/fastfetch/logo.png
 !.config/ghostty/
 !.config/ghostty/config
+!.config/ghostty/themes/
+!.config/ghostty/themes/*
 !.config/chrome-bridge/
 !.config/chrome-bridge/chrome-bridge.swift
 !.config/chrome-bridge/Info.plist
