@@ -51,6 +51,8 @@ brew "postgresql@17"
 brew "python@3.14"
 # Reattach process (e.g., tmux) to background
 brew "reattach-to-user-namespace"
+# Fast, efficient and secure backup program
+brew "restic"
 # Search tool like grep and The Silver Searcher
 brew "ripgrep"
 # Utility that provides fast incremental file transfer
@@ -67,6 +69,8 @@ brew "zoxide"
 brew "supabase/tap/supabase", trusted: true
 # Command-line interface for 1Password
 cask "1password-cli"
+# Terminal emulator that uses platform-native UI and GPU acceleration
+cask "ghostty"
 # Utility to hide menu bar items
 cask "hiddenbar"
 # Blocks all Keyboard and TouchBar input
