@@ -196,26 +196,57 @@ awk 'NR > 1 && $2 != 0 && $2 != "-" && $3 !~ /^(com\.apple\.|io\.github\.neurama
   END {if (!n) print "  none"}' <<<"$launchd_jobs"
 
 section listeners
-echo "TCP listeners (scope, address, owner, port, established connections), loopback grouped by owner:"
-bounded 10 netstat -anv -p tcp | awk -v OFS='\t' '
-  $1 !~ /^tcp/ {next}
-  {port = $4; sub(/.*\./, "", port); host = $4; sub(/\.[^.]*$/, "", host)}
-  $6 == "ESTABLISHED" {conns[host " " port]++}
-  $6 == "LISTEN" {
-    owner = $11; for (i = 12; i <= NF - 8; i++) owner = owner " " $i
-    bound[host " " port] = 1
-    listener[(host ~ /^(127\.|::1$)/ ? "loopback" : "exposed") OFS owner OFS host OFS port] = host " " port
-  }
-  END {
-    for (key in listener) {
-      split(listener[key], address, " "); n = 0
-      for (c in conns) {
-        split(c, local, " ")
-        if (local[2] == address[2] && (c == listener[key] || address[1] == "*" && !(c in bound))) n += conns[c]
-      }
-      print key, n
+tcp_raw=$(bounded 10 netstat -anv -p tcp)
+if grep -q '^tcp' <<<"$tcp_raw"; then
+  echo "TCP listeners (scope, address, owner, port, established connections), loopback grouped by owner:" >&2
+  awk -v OFS='\t' '
+    $1 !~ /^tcp/ {next}
+    {port = $4; sub(/.*\./, "", port); host = $4; sub(/\.[^.]*$/, "", host)}
+    $6 == "ESTABLISHED" {conns[host " " port]++}
+    $6 == "LISTEN" {
+      owner = $11; for (i = 12; i <= NF - 8; i++) owner = owner " " $i
+      bound[host " " port] = 1
+      listener[(host ~ /^(127\.|::1$)/ ? "loopback" : "exposed") OFS owner OFS host OFS port] = host " " port
     }
-  }' |
+    END {
+      for (key in listener) {
+        split(listener[key], address, " "); n = 0
+        for (c in conns) {
+          split(c, local, " ")
+          if (local[2] == address[2] && (c == listener[key] || address[1] == "*" && !(c in bound))) n += conns[c]
+        }
+        print key, n
+      }
+    }' <<<"$tcp_raw"
+else
+  echo "TCP listeners via lsof (unprivileged netstat returned empty; user ${USER:-$(id -un)}'s sockets only):" >&2
+  bounded 10 lsof -nP -iTCP -F pcnT | awk -v OFS='\t' '
+    /^p/ {pid = substr($0, 2); next}
+    /^c/ {cmd = substr($0, 2); next}
+    /^n/ {name = substr($0, 2); next}
+    /^TST=LISTEN$/ {
+      host = name; sub(/:[^:]+$/, "", host); gsub(/^\[|\]$/, "", host)
+      port = name; sub(/.*:/, "", port)
+      bound[host " " port] = 1
+      listener[(host ~ /^(127\.|::1$)/ ? "loopback" : "exposed") OFS cmd ":" pid OFS host OFS port] = host " " port
+    }
+    /^TST=ESTABLISHED$/ {
+      local = name; sub(/->.*/, "", local)
+      host = local; sub(/:[^:]+$/, "", host); gsub(/^\[|\]$/, "", host)
+      port = local; sub(/.*:/, "", port)
+      conns[host " " port]++
+    }
+    END {
+      for (key in listener) {
+        split(listener[key], address, " "); n = 0
+        for (c in conns) {
+          split(c, loc, " ")
+          if (loc[2] == address[2] && (c == listener[key] || address[1] == "*" && !(c in bound))) n += conns[c]
+        }
+        print key, n
+      }
+    }'
+fi |
   sort -t$'\t' -k1,1 -k2,2 -k4,4n | awk -F'\t' '
     function flush() {
       if (owner != "") printf "loopback  %-26s ports %s conns=%d\n", owner, ranges (first == last ? first : first "-" last), total
@@ -227,12 +258,25 @@ bounded 10 netstat -anv -p tcp | awk -v OFS='\t' '
     last != "" && $4 == last + 1 {last = $4; next}
     {if (first != "") ranges = ranges (first == last ? first : first "-" last) ","; first = last = $4}
     END {flush()}'
-echo "UDP sockets bound to a fixed port on a non-loopback address:"
-bounded 10 netstat -anv -p udp | awk '
-  $1 ~ /^udp/ && $5 == "*.*" && $4 !~ /^(127\.0\.0\.1|::1)\./ && $4 !~ /\.\*$/ {
-    owner = $10; for (i = 11; i <= NF - 8; i++) owner = owner " " $i
-    print "  " $4, owner
-  }' | sort -u
+udp_raw=$(bounded 10 netstat -anv -p udp)
+if grep -q '^udp' <<<"$udp_raw"; then
+  echo "UDP sockets bound to a fixed port on a non-loopback address:"
+  awk '
+    $1 ~ /^udp/ && $5 == "*.*" && $4 !~ /^(127\.0\.0\.1|::1)\./ && $4 !~ /\.\*$/ {
+      owner = $10; for (i = 11; i <= NF - 8; i++) owner = owner " " $i
+      print "  " $4, owner
+    }' <<<"$udp_raw" | sort -u
+else
+  echo "UDP sockets bound to a fixed port on a non-loopback address (via lsof; user ${USER:-$(id -un)}'s sockets only):"
+  bounded 10 lsof -nP -iUDP -F pcn | awk '
+    /^p/ {pid = substr($0, 2); next}
+    /^c/ {cmd = substr($0, 2); next}
+    /^n/ {
+      name = substr($0, 2)
+      if (name ~ /->/ || name ~ /:\*$/ || name ~ /^(127\.0\.0\.1|\[::1\]):/) next
+      print "  " name, cmd ":" pid
+    }' | sort -u
+fi
 
 section security
 echo "FileVault: $(bounded 10 fdesetup status | head -1) $(bounded 10 csrutil status) Gatekeeper: $(bounded 10 spctl --status)"

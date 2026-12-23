@@ -1,5 +1,11 @@
 [init]
 	defaultBranch = main
+[core]
+	untrackedCache = true
+[fetch]
+	writeCommitGraph = true
+[gc]
+	writeCommitGraph = true
 [gpg]
 	format = ssh
 [gpg "ssh"]
