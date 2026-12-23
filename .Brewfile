@@ -51,8 +51,6 @@ brew "postgresql@17"
 brew "python@3.14"
 # Reattach process (e.g., tmux) to background
 brew "reattach-to-user-namespace"
-# Fast, efficient and secure backup program
-brew "restic"
 # Search tool like grep and The Silver Searcher
 brew "ripgrep"
 # Utility that provides fast incremental file transfer
@@ -80,7 +78,6 @@ cask "session-manager-plugin"
 mas "AdBlock", id: 1402042596
 mas "Amphetamine", id: 937984704
 mas "CapCut", id: 1500855883
-mas "iMovie", id: 408981434
 mas "Keynote", id: 409183694
 mas "Microsoft Excel", id: 462058435
 mas "Microsoft PowerPoint", id: 462062816

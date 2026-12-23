@@ -97,7 +97,6 @@
 !.local/bin/chrome-bridge-receive
 !.local/bin/chrome-devtools
 !.local/bin/gmail
-!.local/bin/m4-backup
 !.local/bin/slack
 !.local/bin/wifi-speed
 !.local/bin/open-remote
@@ -116,7 +115,6 @@
 !Library/LaunchAgents/io.github.neuramance.agent-sounds-tunnel.plist
 !Library/LaunchAgents/io.github.neuramance.pdash.plist
 !Library/LaunchAgents/io.github.neuramance.i9-netconsole.plist
-!Library/LaunchAgents/io.github.neuramance.m4-backup.plist
 !.hushlogin
 !.psqlrc
 !.tmux.conf
