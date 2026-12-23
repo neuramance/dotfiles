@@ -47,9 +47,12 @@ brew "pngquant"
 brew "poppler"
 # Object-relational database system
 brew "postgresql@17"
+# Interpreted, interactive, object-oriented programming language
 brew "python@3.14"
 # Reattach process (e.g., tmux) to background
 brew "reattach-to-user-namespace"
+# Search tool like grep and The Silver Searcher
+brew "ripgrep"
 # Utility that provides fast incremental file transfer
 brew "rsync"
 # Static analysis and lint tool, for (ba)sh scripts
@@ -73,7 +76,6 @@ cask "session-manager-plugin"
 mas "AdBlock", id: 1402042596
 mas "Amphetamine", id: 937984704
 mas "CapCut", id: 1500855883
-mas "GarageBand", id: 682658836
 mas "iMovie", id: 408981434
 mas "Keynote", id: 409183694
 mas "Microsoft Excel", id: 462058435
@@ -81,6 +83,7 @@ mas "Microsoft PowerPoint", id: 462062816
 mas "Microsoft Word", id: 462054704
 mas "Numbers", id: 409203825
 mas "Pages", id: 409201541
+mas "WhatsApp", id: 310633997
 cargo "avm", source: "https://github.com/coral-xyz/anchor"
 cargo "cargo-deny"
 cargo "cargo-mutants"
