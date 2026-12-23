@@ -45,7 +45,7 @@ cursor-style = block
 cursor-style-blink = false
 shell-integration-features = no-cursor,ssh-terminfo,ssh-env
 
-macos-titlebar-style = tabs
+macos-titlebar-style = hidden
 window-theme = dark
 window-padding-x = 5
 window-padding-y = 2
