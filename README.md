@@ -45,9 +45,9 @@ ssh-add --apple-use-keychain ~/.ssh/id_ed25519
 | Area | Files |
 | --- | --- |
 | Shell | `.zshrc`, `.zprofile`, `.zshenv`, `.zsh_aliases`, `.hushlogin` — prompt, environment, tool paths, login behavior, and common shell, Git, package-manager, development, and tmux shortcuts. |
-| Terminal and editors | `.tmux.conf`, `.vimrc`, `.psqlrc`, `.config/rustfmt.toml` — tmux navigation and display, Vim defaults, PostgreSQL client behavior, and Rust formatting. |
+| Terminal and editors | `.config/ghostty/config`, `.tmux.conf`, `.vimrc`, `.psqlrc`, `.config/rustfmt.toml` — Ghostty appearance and behavior (matched to iTerm2), tmux navigation and display, Vim defaults, PostgreSQL client behavior, and Rust formatting. |
 | Toolchain | `.config/mise/config.<host>.toml` — each machine's global mise tools and settings: i9 pins Bun, Node, the Supabase CLI and pyright; m4 takes Node from Homebrew. |
-| Git | `.gitconfig` — default branch and SSH commit signing. Identity, credential helper, and signing key live in untracked `~/.gitconfig.local`, which the tracked file includes last so local values win. Required on any new machine, like `.zsh_secrets`. i9 signs with its own `~/.ssh/id_ed25519_signing`, which GitHub holds as a signing key only. |
+| Git | `.gitconfig` — default branch, performance defaults (`untrackedCache`, `writeCommitGraph`), and SSH commit signing. Identity, credential helper, and signing key live in untracked `~/.gitconfig.local`, which the tracked file includes last so local values win. Required on any new machine, like `.zsh_secrets`. i9 signs with its own `~/.ssh/id_ed25519_signing`, which GitHub holds as a signing key only. |
 | System display | `.config/fastfetch/`, `.config/herdr/config.toml`, `.config/herdr/tab-cwd/`, and `.local/bin/herdr-fork-install` — Fastfetch theme, host-specific logos, resource helpers, and Herdr theme, key bindings, sound setting, tab names, and the build of [its fork](#herdr-fork). |
 | AI agents | `.codex/` and `.claude/` — global Codex and Claude Code instructions, settings, notifications, status line, plugin configuration, and reusable skills. |
 | macOS | Moved to [macstate](https://github.com/neuramance/macstate) — declared system state with a read-only audit and an idempotent apply, no longer tracked in this repository. |
@@ -114,6 +114,18 @@ sudo mkdir -p /etc/systemd/system.conf.d
 printf '[Manager]\nRuntimeWatchdogSec=10min\n' | sudo tee /etc/systemd/system.conf.d/watchdog.conf >/dev/null
 printf 'kernel.hung_task_panic = 1\nkernel.hung_task_check_interval_secs = 30\nkernel.printk = 5 4 1 7\n' | sudo tee /etc/sysctl.d/90-hang-capture.conf >/dev/null
 sudo systemctl daemon-reload && sudo systemctl enable --now iTCO_wdt netconsole && sudo systemctl restart systemd-sysctl && sudo systemctl daemon-reexec
+```
+
+## `chrome-bridge`
+
+`.config/chrome-bridge/chrome-bridge.swift` and `.config/chrome-bridge/Info.plist` build `~/Applications/chrome-bridge.app` (`io.github.neuramance.chrome-bridge`), a native arm64 helper loaded by the untracked `~/Library/LaunchAgents/com.w.chrome-bridge-i9.plist`. It watches Chrome's `DevToolsActivePort`, serves status on `127.0.0.1:47129`, and reverse-forwards Chrome remote debugging (`127.0.0.1:9222`) to `i9` (`~/.local/bin/chrome-bridge-receive`) with `-o ControlMaster=no` so it stays isolated from interactive SSH multiplexing. Running as a dedicated signed bundle lets macOS 27 App Data Protection / Full Disk Access be granted only to `chrome-bridge.app` rather than `/opt/homebrew/bin/python3`. Build or rebuild with:
+
+```sh
+app=~/Applications/chrome-bridge.app
+mkdir -p "$app/Contents/MacOS"
+cp ~/.config/chrome-bridge/Info.plist "$app/Contents/"
+swiftc -O ~/.config/chrome-bridge/chrome-bridge.swift -o "$app/Contents/MacOS/chrome-bridge"
+codesign --force --sign - "$app"
 ```
 
 ## `pdash`
