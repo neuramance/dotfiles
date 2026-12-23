@@ -108,8 +108,6 @@
 !Library/LaunchAgents/io.github.neuramance.i9-tunnel.plist
 !Library/LaunchAgents/io.github.neuramance.agent-sounds.plist
 !Library/LaunchAgents/io.github.neuramance.agent-sounds-tunnel.plist
-!Library/LaunchAgents/io.github.neuramance.nessie-skill.plist
-!Library/LaunchAgents/io.github.neuramance.i9-claude-sync.plist
 !Library/LaunchAgents/io.github.neuramance.pdash.plist
 !Library/LaunchAgents/io.github.neuramance.i9-netconsole.plist
 !.hushlogin
