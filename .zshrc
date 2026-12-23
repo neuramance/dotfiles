@@ -43,64 +43,19 @@ _herdr_label_tabs() { (( ZSH_SUBSHELL )) || ~/.config/herdr/tab-cwd/label-tabs.s
 export PATH="$HOME/.local/bin:$PATH"
 export AGY_CLI_HIDE_LOGO=1
 export AGY_CLI_HIDE_ACCOUNT_INFO=1
-typeset -gA AGY_ANSI_PALETTE=(
-  1  '#f87171'
-  2  '#4ade80'
-  3  '#facc15'
-  4  '#a3b1c6'
-  5  '#f472b6'
-  6  '#fb923c'
-  7  '#e2e8f0'
-  8  '#64748b'
-  9  '#fca5a5'
-  10 '#34d399'
-  11 '#fde047'
-  12 '#f5b971'
-  13 '#c084fc'
-  14 '#38bdf8'
-  15 '#f8fafc'
-)
 agy() {
-  local k seq="" rst="" REPLY arg subcmd="" interactive=1 skip_next=0
-  local -a run=(command agy)
-  for arg in "$@"; do
-    if (( skip_next )); then
-      skip_next=0
-      continue
-    fi
-    case $arg in
-      --) break ;;
-      -p|--print|--prompt|-p=*|--print=*|--prompt=*|-v|--version|-h|--help)
-        interactive=0
-        break
-        ;;
-      --add-dir|--agent|--conversation|-r|--resume|--effort|--input-format|--json-schema|--log-file|--mode|--model|--output-format|--print-timeout|--project|--prompt-interactive|-i|--settings)
-        skip_next=1
-        ;;
-      -*) ;;
-      *)
-        subcmd=$arg
-        break
-        ;;
-    esac
-  done
-  if (( interactive )) && [[ -t 0 && -t 1 && $subcmd != (models|usage|update|help|changelog|mcp|plugin|plugins|conversations|agent|agents|acp|login|logout|install|remote-control|mic-serve) ]]; then
-    for k in ${(nk)AGY_ANSI_PALETTE}; do
-      seq+=$'\e]4;'${k}';'${AGY_ANSI_PALETTE[$k]}$'\e\\'
-      rst+=$'\e]104;'${k}$'\e\\'
-    done
-    local -a herdr_env=()
-    [[ ${HERDR_ENV:-} == 1 && -z ${TMUX:-} && -z ${STY:-} ]] && herdr_env=(HERDR_AGENT=agy AGY_CLI_OSC94=on)
-    run=(env "${herdr_env[@]}" AGY_OSC_SET=$seq AGY_OSC_RST=$rst python3 "$HOME/.gemini/antigravity-cli/pty-theme.py" "${commands[agy]}")
-  fi
-  local base_url
+  local REPLY base_url
   if zmodload -F zsh/net/tcp b:ztcp 2>/dev/null && ztcp 127.0.0.1 47182 2>/dev/null; then
     ztcp -c $REPLY
     base_url=http://127.0.0.1:47182
   else
     base_url=${${TFY_BASE_URL:?set TFY_BASE_URL in ~/.zsh_secrets}%/}/gemini/gemini-primary/proxy
   fi
-  GEMINI_API_KEY=${TFY_API_KEY:?} GOOGLE_GEMINI_BASE_URL=$base_url "${run[@]}" "$@"
+  if [[ -t 0 && -t 1 && ${HERDR_ENV:-} == 1 && -z ${TMUX:-} && -z ${STY:-} ]]; then
+    AGY_CLI_OSC94=${AGY_CLI_OSC94:-on} GEMINI_API_KEY=${TFY_API_KEY:?} GOOGLE_GEMINI_BASE_URL=$base_url command agy "$@"
+  else
+    GEMINI_API_KEY=${TFY_API_KEY:?} GOOGLE_GEMINI_BASE_URL=$base_url command agy "$@"
+  fi
 }
 
 # >>> grok installer >>>
