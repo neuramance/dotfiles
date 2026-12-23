@@ -240,7 +240,7 @@ bounded 10 /usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate --ge
 echo "screen saver idleTime: $(bounded 10 defaults -currentHost read com.apple.screensaver idleTime 2>&1 | tail -1) (0 is never);\
  $(bounded 10 sysadminctl -screenLock status 2>&1 | sed -n 's/.*screenLock delay is/screen lock delay/p')"
 echo "sshd effective settings: $(bounded 10 /usr/sbin/sshd -G |
-  awk '$1 ~ /^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin)$/ {printf "%s=%s ", $1, $2}')"
+  awk '{k = tolower($1)} k ~ /^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin)$/ {printf "%s=%s ", k, $2}')"
 destinations=$(bounded 30 tmutil destinationinfo 2>&1)
 if grep -q '^Name' <<<"$destinations"; then
   echo "Time Machine destinations: $(awk -F' *: ' '/^Name/ {print $2}' <<<"$destinations" | paste -sd, -); latest backup: $(bounded 30 tmutil latestbackup 2>&1 | head -1)"
