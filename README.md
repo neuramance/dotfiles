@@ -160,20 +160,21 @@ herdr draws each tab's agent status and a space before that name, so the tab row
 
 ## herdr fork
 
-herdr on both machines is built from [neuramance/herdr](https://github.com/neuramance/herdr), whose `tabs` branch is the latest stable herdr release plus the fork's commits. They add the `[ui]` settings `show_agent_status_on_tabs`, `blocked_status_icon`, `tab_padding`, `show_terminal_title_on_tabs`, and `new_tab_button`, which leave herdr as upstream draws it unless set, except that a tab's label starts right after its padding instead of being centred. Upstream has open requests for both, [#1429](https://github.com/herdrdev/herdr/discussions/1429) and [#3299](https://github.com/herdrdev/herdr/discussions/3299), and closes pull requests from outside contributors, so the fork lasts until upstream ships its own.
+herdr on both machines is built from [neuramance/herdr](https://github.com/neuramance/herdr), whose `master`/`tabs` branches track the latest stable herdr release plus the fork's commits. They add the `[ui]` settings `show_agent_status_on_tabs`, `blocked_status_icon`, `tab_padding`, `show_terminal_title_on_tabs`, `show_endpoint_indicator_on_tabs` (a 1-column dark gray `#666666` bar on local tabs and yellow `#eab308` on remote tabs), and `new_tab_button`, plus a sidebar `[connect]` / `[disconnect] ●` toggle that connects disabled saved SSH machines for the current session without modifying `endpoints.json` on disk; all six settings leave herdr as upstream draws it unless set, except that a tab's label starts right after its padding instead of being centred. Upstream has open requests for both, [#1429](https://github.com/herdrdev/herdr/discussions/1429) and [#3299](https://github.com/herdrdev/herdr/discussions/3299), and closes pull requests from outside contributors, so the fork lasts until upstream ships its own.
 
-`herdr-fork-install` builds that branch and replaces `~/.local/bin/herdr`, in about 2 minutes. It needs `cargo` from rustup, which installs the Rust version herdr pins. It downloads Zig 0.16.0, which herdr's vendored terminal library requires, checks its SHA-256, and keeps it, the source and the build in `~/.cache/herdr-fork`. A running herdr keeps the binary it started with: detach and attach again for a new client, and `herdr server stop`, which ends the panes, for a new server.
+`herdr-fork-install` builds `master` and replaces `~/.local/bin/herdr`, in about 2 minutes. It needs `cargo` from rustup, which installs the Rust version herdr pins. It downloads Zig 0.16.0, which herdr's vendored terminal library requires, checks its SHA-256, and keeps it, the source and the build in `~/.cache/herdr-fork`. A running herdr keeps the binary it started with: detach and attach again for a new client, and `herdr server stop`, which ends the panes, for a new server.
 
-Never run `herdr update`: it replaces the fork with the official binary, which reports the five settings as unknown keys and draws tabs without status. When herdr announces a new version, move the commits onto the new release tag in `~/code/herdr` on i9, whose `upstream` remote is herdrdev/herdr, then run `herdr-fork-install` on each machine:
+Never run `herdr update`: it replaces the fork with the official binary, which reports the six settings as unknown keys and draws tabs without status. When herdr announces a new version, move the commits onto the new release tag in `~/code/herdr` on i9, whose `upstream` remote is herdrdev/herdr, then run `herdr-fork-install` on each machine:
 
 ```bash
 cd ~/code/herdr
 git fetch upstream --tags
 git rebase --onto v0.9.6 v0.9.5 tabs
-git push --force-with-lease origin tabs
+git branch -f master tabs
+git push --force-with-lease origin tabs master
 ```
 
-`git describe --tags --abbrev=0 tabs` names the release the branch is on. To return to the official build, remove the five settings and run `curl -fsSL --max-time 60 https://herdr.dev/install.sh | sh`.
+`git describe --tags --abbrev=0 tabs` names the release the branch is on. To return to the official build, remove the six settings and run `curl -fsSL --max-time 60 https://herdr.dev/install.sh | sh`.
 
 ## `agent-sounds`
 

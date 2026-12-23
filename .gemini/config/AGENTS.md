@@ -24,8 +24,7 @@ Build the correct, irreducible solution with the least code on the simplest arch
 
 ## Tests
 
-All tests of any kind need to be maximally performant (run in parallel as much as possible), actually useful and not unnecessary bloat: unit, integration, end-to-end, property, snapshot, or visual tests, test cases, fixtures, mocks, evals, benchmark harnesses, or scripts that check behavior, throwaway ones included. Be very sure that every test added will actually catch real bugs and that they will actually be useful and not just contribute to unnecessary complexity runaway and suboptimal CI/CD time growth. AI LLMs tend to write a lot of unneeded and/or suboptimal test suites and gates, so be careful to avoid this and make sure that our tests are always written maximally optimally and correctly and best.
-
+All tests of any kind need to be maximally performant (and run in parallel as much as possible), actually useful and not unnecessary bloat: unit, integration, end-to-end, property, snapshot, or visual tests, test cases, fixtures, mocks, evals, benchmark harnesses, or scripts that check behavior, throwaway ones included. Be very sure that every test added will actually catch real bugs and that they will actually be useful and not just contribute to unnecessary complexity runaway and suboptimal CI/CD time growth. AI LLMs tend to write a lot of unneeded and/or suboptimal test suites and gates, so be careful to avoid this and make sure that our tests are always written maximally optimally and correctly and best.
 
 ## Production safeguards (never cut for simplicity)
 
