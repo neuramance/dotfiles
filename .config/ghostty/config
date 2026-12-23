@@ -1,0 +1,63 @@
+font-family = "Berkeley Mono"
+font-style = "Bold"
+font-style-bold = "Bold"
+font-style-italic = "Bold Oblique"
+font-style-bold-italic = "Bold Oblique"
+font-size = 13
+font-thicken = false
+font-feature = -calt
+font-feature = -liga
+font-feature = -dlig
+adjust-cell-height = -10%
+
+window-colorspace = srgb
+background = #000000
+foreground = #ffffff
+bold-color = bright
+cursor-color = #ebebeb
+cursor-text = #111111
+selection-background = #ddd6fe
+selection-foreground = #090d16
+faint-opacity = 0.68
+minimum-contrast = 1
+background-opacity = 0.99
+background-opacity-cells = true
+background-blur = 20
+
+palette = 0=#1e293b
+palette = 1=#ff6090
+palette = 2=#00fd77
+palette = 3=#f59e0b
+palette = 4=#6fa9ff
+palette = 5=#ec8fff
+palette = 6=#95f3ff
+palette = 7=#f9f9f9
+palette = 8=#64748b
+palette = 9=#ff608f
+palette = 10=#00fc76
+palette = 11=#fbbf24
+palette = 12=#6ea8ff
+palette = 13=#eb8fff
+palette = 14=#95f2ff
+palette = 15=#ffffff
+
+cursor-style = block
+cursor-style-blink = false
+shell-integration-features = no-cursor,ssh-terminfo,ssh-env
+
+macos-titlebar-style = tabs
+window-theme = dark
+window-padding-x = 5
+window-padding-y = 2
+window-padding-color = background
+window-width = 80
+window-height = 25
+confirm-close-surface = false
+
+macos-option-as-alt = false
+scrollback-limit-lines = 1000
+bell-features = system,attention,title
+copy-on-select = clipboard
+clipboard-read = allow
+clipboard-write = allow
+mouse-reporting = true
