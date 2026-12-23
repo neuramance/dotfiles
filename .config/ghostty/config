@@ -16,8 +16,9 @@ cursor-style-blink = false
 shell-integration-features = no-cursor,ssh-terminfo,ssh-env
 
 macos-titlebar-style = hidden
+drag-handle = never
 window-padding-x = 5
-window-padding-balance = true
+window-padding-y = 0
 window-save-state = always
 confirm-close-surface = false
 quit-after-last-window-closed = true
