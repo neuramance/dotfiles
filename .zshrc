@@ -43,7 +43,7 @@ command -v fzf >/dev/null && source <(fzf --zsh)
 # zoxide
 command -v zoxide >/dev/null && eval "$(zoxide init zsh)"
 
-_herdr_label_tabs() { (( ZSH_SUBSHELL )) || ~/.config/herdr/tab-cwd/label-tabs.sh }
+_herdr_label_tabs() { (( ZSH_SUBSHELL )) || (~/.config/herdr/tab-cwd/label-tabs.sh </dev/null >/dev/null 2>&1 &) }
 [[ $HERDR_ENV == 1 ]] && autoload -Uz add-zsh-hook && add-zsh-hook chpwd _herdr_label_tabs
 
 
