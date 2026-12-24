@@ -15,6 +15,7 @@ final class BridgeState: @unchecked Sendable {
     private var _connections = 0
     private var _stopped = false
     private let stopSem = DispatchSemaphore(value: 0)
+    private var stopWaiters: [UUID: DispatchSemaphore] = [:]
 
     var connections: Int {
         lock.lock()
@@ -46,13 +47,38 @@ final class BridgeState: @unchecked Sendable {
         lock.unlock()
     }
 
+    func registerStopWaiter(_ sem: DispatchSemaphore) -> UUID {
+        let id = UUID()
+        lock.lock()
+        let alreadyStopped = _stopped
+        if !alreadyStopped {
+            stopWaiters[id] = sem
+        }
+        lock.unlock()
+        if alreadyStopped {
+            sem.signal()
+        }
+        return id
+    }
+
+    func unregisterStopWaiter(_ id: UUID) {
+        lock.lock()
+        stopWaiters.removeValue(forKey: id)
+        lock.unlock()
+    }
+
     func stop() {
         lock.lock()
         let first = !_stopped
         _stopped = true
+        let waiters = Array(stopWaiters.values)
+        stopWaiters.removeAll()
         lock.unlock()
         if first {
             stopSem.signal()
+        }
+        for waiter in waiters {
+            waiter.signal()
         }
     }
 
@@ -67,19 +93,45 @@ final class BridgeState: @unchecked Sendable {
     }
 }
 
+enum TargetRead {
+    case target(UInt16, String)
+    case permissionDenied
+    case unavailable
+}
+
+let maxPermissionBackoff: TimeInterval = 300.0
 let state = BridgeState()
 let workQueue = DispatchQueue(label: "io.github.neuramance.chrome-bridge", attributes: .concurrent)
 
-func readTarget() -> (UInt16, String)? {
-    guard let text = try? String(contentsOf: srcFile, encoding: .utf8) else { return nil }
+func isPermissionError(_ error: Error) -> Bool {
+    let nsErr = error as NSError
+    if nsErr.domain == NSCocoaErrorDomain && nsErr.code == NSFileReadNoPermissionError {
+        return true
+    }
+    if nsErr.domain == NSPOSIXErrorDomain && (nsErr.code == Int(EPERM) || nsErr.code == Int(EACCES)) {
+        return true
+    }
+    if let underlying = nsErr.userInfo[NSUnderlyingErrorKey] as? Error {
+        return isPermissionError(underlying)
+    }
+    return false
+}
+
+func readTarget() -> TargetRead {
+    let text: String
+    do {
+        text = try String(contentsOf: srcFile, encoding: .utf8)
+    } catch {
+        return isPermissionError(error) ? .permissionDenied : .unavailable
+    }
     let lines = text.split(whereSeparator: \.isNewline)
-    guard lines.count >= 2 else { return nil }
+    guard lines.count >= 2 else { return .unavailable }
     let portStr = lines[0].trimmingCharacters(in: .whitespacesAndNewlines)
     let wsPath = lines[1].trimmingCharacters(in: .whitespacesAndNewlines)
-    guard let port = UInt16(portStr), port >= 1024 else { return nil }
+    guard let port = UInt16(portStr), port >= 1024 else { return .unavailable }
     let range = NSRange(location: 0, length: wsPath.utf16.count)
-    guard wsRegex.firstMatch(in: wsPath, options: [], range: range) != nil else { return nil }
-    return (port, wsPath)
+    guard wsRegex.firstMatch(in: wsPath, options: [], range: range) != nil else { return .unavailable }
+    return .target(port, wsPath)
 }
 
 func connectLoopback(_ port: UInt16, timeoutSec: Int = 5) -> Int32 {
@@ -230,6 +282,8 @@ func waitVnode(path: String, timeout: TimeInterval?) {
         return
     }
     let sem = DispatchSemaphore(value: 0)
+    let waiterId = state.registerStopWaiter(sem)
+    defer { state.unregisterStopWaiter(waiterId) }
     let source = DispatchSource.makeFileSystemObjectSource(
         fileDescriptor: fd,
         eventMask: [.delete, .write, .extend, .rename, .attrib],
@@ -240,18 +294,7 @@ func waitVnode(path: String, timeout: TimeInterval?) {
     source.resume()
 
     let deadline: DispatchTime = timeout.map { .now() + $0 } ?? .distantFuture
-    let stopWatcher = DispatchWorkItem {
-        while !state.isStopped {
-            if state.waitStop(timeout: 0.5) {
-                sem.signal()
-                return
-            }
-        }
-        sem.signal()
-    }
-    workQueue.async(execute: stopWatcher)
     _ = sem.wait(timeout: deadline)
-    stopWatcher.cancel()
     source.cancel()
 }
 
@@ -287,6 +330,8 @@ sigInt.setEventHandler { state.stop() }
 sigInt.resume()
 
 let statusFd = startStatusServer()
+var permissionBackoff = retrySeconds
+var loggedPermissionDenied = false
 
 while !state.isStopped {
     if !FileManager.default.fileExists(atPath: srcFile.path) {
@@ -296,7 +341,28 @@ while !state.isStopped {
         continue
     }
 
-    guard let (chromePort, wsPath) = readTarget(), portListening(chromePort) else {
+    let chromePort: UInt16
+    let wsPath: String
+    switch readTarget() {
+    case .target(let p, let w):
+        permissionBackoff = retrySeconds
+        loggedPermissionDenied = false
+        guard portListening(p) else {
+            waitVnode(path: srcFile.path, timeout: retrySeconds)
+            continue
+        }
+        chromePort = p
+        wsPath = w
+    case .permissionDenied:
+        if !loggedPermissionDenied {
+            let msg = "chrome-bridge: permission denied reading \(srcFile.path) (grant App Data / Full Disk Access to chrome-bridge.app)\n"
+            FileHandle.standardError.write(Data(msg.utf8))
+            loggedPermissionDenied = true
+        }
+        _ = state.waitStop(timeout: permissionBackoff)
+        permissionBackoff = min(permissionBackoff * 2, maxPermissionBackoff)
+        continue
+    case .unavailable:
         waitVnode(path: srcFile.path, timeout: retrySeconds)
         continue
     }
@@ -327,6 +393,7 @@ while !state.isStopped {
     proc.standardError = FileHandle.standardError
 
     let wakeSem = DispatchSemaphore(value: 0)
+    let stopWaiterId = state.registerStopWaiter(wakeSem)
     proc.terminationHandler = { _ in wakeSem.signal() }
 
     do {
@@ -334,6 +401,7 @@ while !state.isStopped {
         let payload = Data("\(chromePort)\n\(wsPath)\n".utf8)
         try stdinPipe.fileHandleForWriting.write(contentsOf: payload)
     } catch {
+        state.unregisterStopWaiter(stopWaiterId)
         stopProcess(proc, stdinPipe: stdinPipe)
         close(proxyFd)
         _ = state.waitStop(timeout: retrySeconds)
@@ -354,10 +422,11 @@ while !state.isStopped {
         vnodeSource = src
     }
 
-    while !state.isStopped && proc.isRunning {
-        if wakeSem.wait(timeout: .now() + 0.5) == .success { break }
+    if !state.isStopped && proc.isRunning {
+        wakeSem.wait()
     }
 
+    state.unregisterStopWaiter(stopWaiterId)
     vnodeSource?.cancel()
     let sshExited = !proc.isRunning
     stopProcess(proc, stdinPipe: stdinPipe)

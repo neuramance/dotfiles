@@ -6,6 +6,12 @@
 	writeCommitGraph = true
 [gc]
 	writeCommitGraph = true
+[diff]
+	algorithm = histogram
+[merge]
+	conflictStyle = zdiff3
+[rerere]
+	enabled = true
 [gpg]
 	format = ssh
 [gpg "ssh"]

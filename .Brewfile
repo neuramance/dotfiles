@@ -1,4 +1,3 @@
-tap "supabase/tap"
 # Perf monitoring CLI tool for Apple Silicon
 brew "asitop"
 # Official Amazon AWS command-line interface
@@ -64,7 +63,7 @@ brew "wget"
 # Shell extension to navigate your filesystem faster
 brew "zoxide"
 # Supabase CLI
-brew "supabase/tap/supabase", trusted: true
+brew "supabase"
 # Command-line interface for 1Password
 cask "1password-cli"
 # Terminal emulator that uses platform-native UI and GPU acceleration

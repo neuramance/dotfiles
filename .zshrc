@@ -1,6 +1,6 @@
-if [[ "$(ulimit -Sn)" != unlimited ]] && (( $(ulimit -Sn) < 8192 )); then
-  ulimit -Sn 8192
-fi
+_nofile=$(ulimit -Sn)
+[[ $_nofile != unlimited ]] && (( _nofile < 8192 )) && ulimit -Sn 8192
+unset _nofile
 
 # zsh prompt: user@host:~$  (root → red user, i9 → red host)
 setopt PROMPT_SUBST
@@ -26,7 +26,15 @@ export PATH="$BUN_INSTALL/bin:$PATH"
 [ -f "$HOME/.zsh_secrets" ] && source "$HOME/.zsh_secrets"
 
 # completions (compinit must precede any completion source)
-autoload -Uz compinit && compinit -C -d "$HOME/.cache/zcompdump"
+[ -d "$HOME/.grok/completions/zsh" ] && fpath=("$HOME/.grok/completions/zsh" $fpath)
+autoload -Uz compinit
+_zc=($HOME/.cache/zcompdump(N.mh-24))
+if (( $#_zc )); then
+  compinit -C -d "$HOME/.cache/zcompdump"
+else
+  compinit -d "$HOME/.cache/zcompdump"
+fi
+unset _zc
 [ -s "$HOME/.bun/_bun" ] && source "$HOME/.bun/_bun"
 
 # fzf
@@ -57,11 +65,3 @@ agy() {
     GEMINI_API_KEY=${TFY_API_KEY:?} GOOGLE_GEMINI_BASE_URL=$base_url command agy "$@"
   fi
 }
-
-# >>> grok installer >>>
-if [ -d "$HOME/.grok" ]; then
-  export PATH="$HOME/.grok/bin:$PATH"
-  fpath=(~/.grok/completions/zsh $fpath)
-  autoload -Uz compinit && compinit -C
-fi
-# <<< grok installer <<<
