@@ -148,12 +148,23 @@ bounded 30 pmset -g log | awk -v since="$(date -v-24H '+%Y-%m-%d %H:%M:%S')" '
   }
   !on_battery || charge == "" {session = 0}
   type == "Sleep" {sleeps++; asleep += secs; if (!session && on_battery && charge != "") {session = 1; start = charge; span = 0}}
-  type == "DarkWake" {darkwakes++}
+  type == "DarkWake" {
+    darkwakes++
+    r = $0
+    if (sub(/^.*due to /, "", r)) {
+      sub(/ Using .*/, "", r); sub(/\/.*$/, "", r); sub(/ +$/, "", r)
+      if (r != "") dw_reason[r]++
+    }
+  }
   session && type != "Wake" {span += secs}
   session && type == "Wake" {lost += start - charge; battery_hours += span / 3600; session = 0}
   END {
     printf "last 24h: %d sleeps totalling %.1f h, %d dark wakes; on battery, %d%% charge lost over %.1f h from sleep to wake", sleeps, asleep / 3600, darkwakes, lost, battery_hours
-    print battery_hours ? sprintf(" (%.2f%% per hour)", lost / battery_hours) : ""
+    if (battery_hours) printf " (%.2f%% per hour)", lost / battery_hours
+    reasons = ""
+    for (r in dw_reason) reasons = (reasons == "" ? "" : reasons ", ") r " x" dw_reason[r]
+    if (reasons != "") printf "; dark wakes: %s", reasons
+    print ""
   }'
 
 section reports
@@ -173,6 +184,16 @@ bounded 30 find "$HOME/Library/Logs/DiagnosticReports" /Library/Logs/DiagnosticR
     END {for (key in n) printf "%6d  %s\t%s\n", n[key], key, last[key]; if (!NR) print "     0"}' | sort -rn
 
 section launchd
+btm_dump=$(bounded 30 sfltool dumpbtm) || btm_dump=""
+btm_sys_disallowed=$(awk '
+  function flush() { if (in_sys && disallowed && ident != "") { lbl = ident; sub(/^[0-9]+\./, "", lbl); print lbl } }
+  /^ Records for UID / { flush(); in_sys = ($0 ~ /UID -2 /); disallowed = 0; ident = ""; next }
+  !in_sys { next }
+  /^ +#[0-9]+:$/ { flush(); disallowed = 0; ident = ""; next }
+  /^ +Disposition: / { disallowed = ($0 ~ /disallowed/); next }
+  /^ +Identifier: / { ident = $0; sub(/^ +Identifier: /, "", ident); next }
+  END { flush() }
+' <<<"$btm_dump")
 echo "jobs installed as plists (domain, state, runs since loaded, last exit):"
 for plist in "$HOME"/Library/LaunchAgents/*.plist /Library/LaunchAgents/*.plist /Library/LaunchDaemons/*.plist; do
   domain=gui/$me
@@ -189,14 +210,23 @@ for plist in "$HOME"/Library/LaunchAgents/*.plist /Library/LaunchAgents/*.plist 
     label=$(basename "$plist" .plist)
     note=" (empty or unreadable plist)"
   fi
-  printf '  %-42s %-6s %s%s\n' "$label" "${domain%%/*}" "$(bounded 10 launchctl print "$domain/$label" 2>&1 | awk -F' = ' '
+  status=$(bounded 10 launchctl print "$domain/$label" 2>&1 | awk -F' = ' -v up="$uptime_s" '
     NR == 1 {first = $0}
     /Could not find service/ {missing = 1}
-    /^\t(state|runs|last exit code) = / {sub(/^\t/, "", $1); line = line $1 "=" $2 " "}
-    END {print line ? line : missing ? "not loaded" : first}')" "$note"
+    /^\t(state|runs|last exit code) = / {
+      sub(/^\t/, "", $1)
+      val = $2
+      if ($1 == "runs" && val + 0 > 5 && up >= 3600) val = sprintf("%s (%.1f/h)", val, (val + 0) / (up / 3600))
+      line = line $1 "=" val " "
+    }
+    END {print line ? line : missing ? "not loaded" : first}')
+  if [[ $domain == system && $status == "not loaded" ]] && grep -Fxq "$label" <<<"$btm_sys_disallowed"; then
+    note="${note} [btm:disallowed]"
+  fi
+  printf '  %-42s %-6s %s%s\n' "$label" "${domain%%/*}" "$status" "$note"
 done
 echo "other loaded jobs whose last exit failed:"
-awk 'NR > 1 && $2 != 0 && $2 != "-" && $3 !~ /^(com\.apple\.|io\.github\.neuramance\.)/ {printf "  %s status=%s pid=%s\n", $3, $2, $1; n++}
+awk 'NR > 1 && $2 != 0 && $2 != "-" && $3 !~ /^com\.apple\./ {printf "  %s status=%s pid=%s\n", $3, $2, $1; n++}
   END {if (!n) print "  none"}' <<<"$launchd_jobs"
 
 section listeners
@@ -288,19 +318,40 @@ bounded 10 /usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate --ge
 echo "AirDrop DiscoverableMode: $(bounded 10 defaults read com.apple.sharingd DiscoverableMode 2>&1 | tail -1)"
 echo "screen saver idleTime: $(bounded 10 defaults -currentHost read com.apple.screensaver idleTime 2>&1 | tail -1) (0 is never);\
  $(bounded 10 sysadminctl -screenLock status 2>&1 | sed -n 's/.*screenLock delay is/screen lock delay/p')"
-echo "sshd effective settings: $(bounded 10 /usr/sbin/sshd -G |
-  awk '{k = tolower($1)} k ~ /^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin)$/ {printf "%s=%s ", k, $2}')"
+echo "sshd service: $(bounded 10 launchctl print-disabled system 2>/dev/null | awk -F' => ' '/"com\.openssh\.sshd"/ {print $2; found=1} END {if (!found) print "default"}'); effective settings: $(bounded 10 /usr/sbin/sshd -G |
+  awk '{k = tolower($1)} k ~ /^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin|allowusers)$/ {printf "%s=%s ", k, $2}')"
+fw_missing=$(bounded 10 /usr/libexec/ApplicationFirewall/socketfilterfw --listapps 2>/dev/null | awk '/^[0-9]+ : / {sub(/^[0-9]+ :  */, ""); sub(/[[:space:]]+$/, ""); print}' |
+  while IFS= read -r app; do [[ -n $app && ! -e $app ]] && printf '  %s\n' "$app"; done)
+echo "firewall allow-list missing paths: $([[ -n $fw_missing ]] && printf '\n%s' "$fw_missing" || echo none)"
+pam_issues=""
+if [[ -r /etc/pam.d/sudo_local ]]; then
+  while IFS= read -r mod; do
+    [[ $mod == /* ]] || continue
+    check=$mod
+    while [[ $check != "/" && -n $check ]]; do
+      if [[ -e $check || -L $check ]]; then
+        owner=$(stat -f '%u' "$check" 2>/dev/null || echo "?")
+        if [[ $owner != 0 ]]; then
+          pam_issues="${pam_issues}  $mod -> non-root component $check (uid=$owner)"$'\n'
+          break
+        fi
+      fi
+      check=$(dirname "$check")
+    done
+  done < <(awk '!/^[[:space:]]*#/ && NF >= 3 {print $3}' /etc/pam.d/sudo_local)
+fi
+echo "sudo_local PAM trust boundary: $([[ -n $pam_issues ]] && printf 'UNSAFE\n%s' "${pam_issues%$'\n'}" || echo ok)"
 destinations=$(bounded 30 tmutil destinationinfo 2>&1)
 if grep -q '^Name' <<<"$destinations"; then
   echo "Time Machine destinations: $(awk -F' *: ' '/^Name/ {print $2}' <<<"$destinations" | paste -sd, -); latest backup: $(bounded 30 tmutil latestbackup 2>&1 | head -1)"
 else
   echo "Time Machine: $destinations"
 fi
-bounded 10 defaults read /Library/Preferences/com.apple.SoftwareUpdate | awk '
+bounded 10 defaults read /Library/Preferences/com.apple.SoftwareUpdate | awk -v sched="$(bounded 10 softwareupdate --schedule 2>&1 | tr '\n' ' ')" '
   $1 ~ /^(AutomaticCheckEnabled|AutomaticDownload|AutomaticallyInstallMacOSUpdates|CriticalUpdateInstall|ConfigDataInstall)$/ {
     sub(/;$/, "", $3); line = line " " $1 "=" $3
   }
-  END {print "automatic updates:" line}'
+  END {print "automatic updates:" line "; " sched}'
 echo "pending software updates:"
 bounded 30 softwareupdate -l | sed -n 's/^[[:space:]]*Title: /  /p; s/^No new software available.*/  none/p; s/^Didn.*response.*/  unreachable/p'
 
@@ -330,10 +381,10 @@ done
 if [[ $docker_status == running ]]; then
   bounded 30 docker system df
   bounded 30 docker ps -a --format '{{.Names}}\t{{.Status}}\t{{.Image}}'
-  containers=$(bounded 30 docker ps -aq | paste -sd' ' -)
-  if [[ -n $containers ]]; then
+  read -r -a containers <<<"$(bounded 30 docker ps -aq | paste -sd' ' -)"
+  if (( ${#containers[@]} > 0 )); then
     echo "containers restarted, OOM-killed, or running a non-arm64 image (emulated):"
-    bounded 30 docker inspect -f '{{.Name}} {{.RestartCount}} {{.State.OOMKilled}} {{.Image}}' $containers |
+    bounded 30 docker inspect -f '{{.Name}} {{.RestartCount}} {{.State.OOMKilled}} {{.Image}}' "${containers[@]}" |
       while read -r name restarts oom image; do
         arch=$(bounded 10 docker image inspect -f '{{.Architecture}}' "$image")
         [[ $restarts == 0 && $oom == false && $arch == arm64 ]] || echo "  $name restarts=$restarts oomkilled=$oom arch=$arch"
@@ -355,9 +406,9 @@ echo "${extra:-no repository has extra or prunable worktrees}"
 
 section startup
 echo "enabled BTM login apps & app-bundled helpers (UID $me):"
-{
+btm_rows=$({
   bounded 10 launchctl print-disabled "gui/$me" 2>/dev/null | sed 's/^/DIS /'
-  bounded 15 sfltool dumpbtm 2>/dev/null | sed 's/^/BTM /'
+  printf '%s\n' "$btm_dump" | sed 's/^/BTM /'
 } | awk -v me="$me" '
   function flush() {
     if (!in_uid || !enabled) return
@@ -365,11 +416,8 @@ echo "enabled BTM login apps & app-bundled helpers (UID $me):"
       lbl = ident; sub(/^[0-9]+\./, "", lbl)
       flags = ""
       if (lbl in dis) flags = flags " [launchctl:disabled]"
-      if (type ~ /^app / && url ~ /^\//) {
-        if (system("test -e \"" url "\"") != 0) flags = flags " MISSING APP"
-      }
       tshort = type; sub(/ \(0x.*/, "", tshort)
-      printf "  %-10s %-36s %s%s\n", tshort, name, lbl, flags
+      printf "%s|%s|%s|%s|%s\n", tshort, name, lbl, url, flags
       count++
     }
   }
@@ -386,15 +434,25 @@ echo "enabled BTM login apps & app-bundled helpers (UID $me):"
   $0 ~ /^BTM +Disposition: / {enabled = ($0 ~ /\[enabled,/); next}
   $0 ~ /^BTM +Identifier: / {ident = $0; sub(/^BTM +Identifier: /, "", ident); next}
   $0 ~ /^BTM +URL: / {url = $0; sub(/^BTM +URL: /, "", url); next}
-  END {flush(); if (!count) print "  none"}
-'
+  END {flush()}
+')
+if [[ -z $btm_rows ]]; then
+  echo "  none"
+else
+  while IFS='|' read -r tshort name lbl url flags; do
+    [[ $tshort == app && $url == /* && ! -e $url ]] && flags="${flags} MISSING APP"
+    printf '  %-10s %-36s %s%s\n' "$tshort" "$name" "$lbl" "$flags"
+  done <<<"$btm_rows"
+fi
 
 section hygiene
-missing_markers=()
-for dir in "$HOME/Library/Caches" "$HOME/Library/pnpm" "$HOME/.cache" "$HOME/.bun" "$HOME/.npm" "$HOME/.cargo" "$HOME/.rustup" "$HOME/.elan" "$HOME/code"; do
-  [[ -d $dir && ! -e "$dir/.metadata_never_index" ]] && missing_markers+=("$dir")
+spotlight_noisy=()
+for dir in "$HOME/code" "$HOME/Library/Caches" "$HOME/Library/pnpm" "$HOME/.cache" "$HOME/.bun" "$HOME/.npm" "$HOME/.cargo" "$HOME/.rustup" "$HOME/.elan"; do
+  [[ -d $dir ]] || continue
+  count=$(bounded 10 mdfind -onlyin "$dir" 'kMDItemContentType == "*" || kMDItemFSName == "*"' -count 2>/dev/null || echo "?")
+  [[ $count != "0" ]] && spotlight_noisy+=("${dir#"$HOME"/}=$count")
 done
-echo "Spotlight .metadata_never_index missing: ${missing_markers[*]:-none}"
+echo "Spotlight indexed in dev/cache roots: ${spotlight_noisy[*]:-none}"
 broken_links=$(bounded 10 find "$HOME/.local/bin" /opt/homebrew/bin "$HOME/.config" "$HOME/.claude" "$HOME/.gemini" "$HOME/.agents" -maxdepth 3 -type l ! -exec test -e {} \; -print 2>/dev/null)
 echo "broken symlinks: $([[ -n $broken_links ]] && printf '\n%s' "$broken_links" | sed 's/^/  /' || echo none)"
 stale_paths=$(for f in /etc/paths.d/*; do
