@@ -22,10 +22,11 @@ window-padding-y = 0
 window-save-state = always
 confirm-close-surface = false
 quit-after-last-window-closed = true
+auto-update = off
 
 macos-option-as-alt = false
 scrollback-limit-lines = 1000
 bell-features = system,attention,title
 copy-on-select = clipboard
-clipboard-read = allow
+clipboard-read = ask
 clipboard-write = allow
