@@ -74,9 +74,7 @@ cask "hiddenbar"
 cask "keyboardcleantool"
 # Plugin for AWS CLI to start and end sessions that connect to managed instances
 cask "session-manager-plugin"
-mas "AdBlock", id: 1402042596
 mas "Amphetamine", id: 937984704
-mas "CapCut", id: 1500855883
 mas "Keynote", id: 409183694
 mas "Microsoft Excel", id: 462058435
 mas "Microsoft PowerPoint", id: 462062816

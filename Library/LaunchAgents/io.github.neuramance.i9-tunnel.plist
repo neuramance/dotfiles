@@ -6,13 +6,15 @@
 	<string>io.github.neuramance.i9-tunnel</string>
 	<key>ProgramArguments</key>
 	<array>
-		<string>/bin/bash</string>
+		<string>/bin/zsh</string>
 		<string>-c</string>
-		<string>exec &gt;"$HOME/Library/Logs/i9-tunnel.log" 2&gt;&amp;1; for port in {3000..3099} {54321..54324} 54331 54341 54351 54361 54371; do forwards+=(-L "$port:127.0.0.1:$port"); done; tunnel=(/usr/bin/ssh -N -l i9-tunnel -i "$HOME/.ssh/i9-tunnel" -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes -o HostKeyAlias=i9 -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "${forwards[@]}"); cable() { /usr/bin/nc -z -G 1 10.42.0.2 22 2&gt;/dev/null; }; cable &amp;&amp; exec "${tunnel[@]}" -p 22 10.42.0.2; "${tunnel[@]}" -p 2222 i9 &amp; ssh=$!; { until cable; do sleep 10; done; kill $ssh; } &amp; wait $ssh</string>
+		<string>log="$HOME/Library/Logs/i9-tunnel.log"; [[ -f $log &amp;&amp; $(/usr/bin/stat -f%z "$log") -gt 102400 ]] &amp;&amp; /bin/mv -f "$log" "$log.old"; exec &gt;&gt;"$log" 2&gt;&amp;1; forwards=(); for port in {3000..3099} {54321..54324} 54331 54341 54351 54361 54371; do forwards+=(-L "$port:127.0.0.1:$port"); done; tunnel=(/usr/bin/ssh -N -l i9-tunnel -i "$HOME/.ssh/i9-tunnel" -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes -o HostKeyAlias=i9 -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "${forwards[@]}"); has_cable() { local out; out=$(/sbin/route -n get i9eth 2&gt;/dev/null) || return 1; [[ $out != *GATEWAY* &amp;&amp; $out != *"destination: default"* ]]; }; cable() { has_cable &amp;&amp; /usr/bin/nc -z -G 1 i9eth 22 2&gt;/dev/null; }; cable &amp;&amp; exec "${tunnel[@]}" -p 22 i9eth; "${tunnel[@]}" -p 2222 i9 &amp; ssh=$!; (mpid=""; trap '[[ -n $mpid ]] &amp;&amp; kill $mpid 2&gt;/dev/null; exit 0' TERM INT; while true; do if has_cable; then cable &amp;&amp; { kill $ssh 2&gt;/dev/null; exit 0; }; sleep 10; else coproc /sbin/route -n monitor 2&gt;/dev/null; mpid=$!; while ! has_cable &amp;&amp; IFS= read -r -p _; do :; done; kill $mpid 2&gt;/dev/null; wait $mpid 2&gt;/dev/null; mpid=""; fi; done) &amp; watcher=$!; trap 'kill $watcher $ssh 2&gt;/dev/null' TERM INT; wait $ssh; rc=$?; kill $watcher 2&gt;/dev/null; wait $watcher 2&gt;/dev/null; exit $rc</string>
 	</array>
 	<key>RunAtLoad</key>
 	<true/>
 	<key>KeepAlive</key>
 	<true/>
+	<key>ThrottleInterval</key>
+	<integer>30</integer>
 </dict>
 </plist>
