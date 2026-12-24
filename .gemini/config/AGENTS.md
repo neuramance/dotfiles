@@ -78,6 +78,14 @@ For repetitive multi-step browser loops (clicking, form-filling, scraping, or ex
 
 A project's existing browser suite or script runs the browser that project pins. Never download a browser (`playwright install`, Puppeteer's Chromium, Chrome for Testing) and never pass `--no-sandbox`.
 
+## Parallelism
+
+- Keep lightweight, sequential, or tightly coupled work in the main agent; batch independent tool calls in parallel rather than paying subagent cold-start overhead.
+- Fan out via `invoke_subagent` only when work splits into independent, roughly balanced multi-step tracks; scout briefly first only if those seams are not yet clear.
+- Match subagent model tier to reasoning difficulty, not read vs. write: use `flash` for mechanical gathering or repetitive scans, and `inherit` for deep reasoning, subtle correctness or security analysis, or complex edits.
+- Keep parallel edits on disjoint files in `workspace: "inherit"`, or use `workspace: "branch"` (in Git repos, integrating changes before cleanup) only when writers would collide on overlapping files, Git state, or build outputs.
+- Reserve `run_workflow` for large, uniform fan-outs (roughly 8+ dynamically discovered items) where a Python loop beats ad-hoc subagent calls.
+
 ## Quality gates are one-way
 
 A red gate (linter, ceiling, verify script, hook) means the work is not done: report the failing output. Fix the code. Never loosen a ceiling, add a suppression or per-file override, widen ignores, loosen counting options, weaken a gate or its hooks, or bypass with --no-verify. Over a ceiling, extract along a real seam. Change a check only when independent evidence proves it defective.
