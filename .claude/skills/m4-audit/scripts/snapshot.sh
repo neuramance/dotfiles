@@ -341,6 +341,9 @@ if [[ -r /etc/pam.d/sudo_local ]]; then
   done < <(awk '!/^[[:space:]]*#/ && NF >= 3 {print $3}' /etc/pam.d/sudo_local)
 fi
 echo "sudo_local PAM trust boundary: $([[ -n $pam_issues ]] && printf 'UNSAFE\n%s' "${pam_issues%$'\n'}" || echo ok)"
+if [[ -r /usr/local/lib/pam/pam_reattach.so && -r /opt/homebrew/lib/pam/pam_reattach.so ]] && ! cmp -s /usr/local/lib/pam/pam_reattach.so /opt/homebrew/lib/pam/pam_reattach.so; then
+  echo "sudo_local PAM drift: /usr/local/lib/pam/pam_reattach.so differs from /opt/homebrew/lib/pam/pam_reattach.so (re-sync with sudo install)"
+fi
 destinations=$(bounded 30 tmutil destinationinfo 2>&1)
 if grep -q '^Name' <<<"$destinations"; then
   echo "Time Machine destinations: $(awk -F' *: ' '/^Name/ {print $2}' <<<"$destinations" | paste -sd, -); latest backup: $(bounded 30 tmutil latestbackup 2>&1 | head -1)"
