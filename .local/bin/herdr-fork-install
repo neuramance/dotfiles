@@ -34,3 +34,8 @@ ZIG="$zig" CARGO_TARGET_DIR="$cache/target" cargo build --release --locked
 install -m 755 "$cache/target/release/herdr" "$bin/herdr.new"
 mv -f "$bin/herdr.new" "$bin/herdr"
 echo "herdr-fork-install: installed $(git rev-parse --short HEAD) as $("$bin/herdr" --version)"
+
+status_json=$("$bin/herdr" status --json 2>/dev/null || true)
+if [[ $status_json == *'"running":true'* && $status_json == *'"live_handoff":true'* ]]; then
+  "$bin/herdr" server live-handoff --import-exe "$bin/herdr"
+fi
