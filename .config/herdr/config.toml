@@ -51,6 +51,7 @@ blocked_status_icon = "?"
 show_agent_status_on_tabs = true
 show_terminal_title_on_tabs = true
 show_endpoint_indicator_on_tabs = true
+show_tab_numbers_on_tabs = true
 tab_padding = 0
 new_tab_button = false
 

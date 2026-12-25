@@ -11,10 +11,9 @@ perl -e 'alarm 2; flock STDIN, 2 or die "flock: $!\n"' <&9
     .result.snapshot
     | (.panes | INDEX(.pane_id)) as $panes
     | (.layouts | INDEX(.tab_id)) as $layouts
-    | foreach .tabs[] as $tab ({}; .[$tab.workspace_id] += 1; [$tab, .[$tab.workspace_id]])
-    | . as [$tab, $position]
+    | .tabs[] as $tab
     | ($panes[$layouts[$tab.tab_id].focused_pane_id].cwd // empty | split("/") | map(select(. != "")) | last // "/") as $directory
-    | "\($position) \($directory)"
+    | $directory
     | select(. != $tab.label)
     | $tab.tab_id, .
   ' |
