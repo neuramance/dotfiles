@@ -30,3 +30,4 @@ bell-features = system,attention,title
 copy-on-select = clipboard
 clipboard-read = ask
 clipboard-write = allow
+mouse-shift-capture = never
