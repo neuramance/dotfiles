@@ -145,6 +145,7 @@ agw() {
 }
 alias agdw='agw "$(date +%y%m%d-%H%M%S)-$(od -An -N2 -tx1 /dev/urandom | tr -d " ")"'
 alias agup="agy update"
+alias agyup="agy update"
 
 alias senv="source .venv/bin/activate"
 
