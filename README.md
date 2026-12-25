@@ -128,6 +128,23 @@ swiftc -O ~/.config/chrome-bridge/chrome-bridge.swift -o "$app/Contents/MacOS/ch
 codesign --force --sign - "$app"
 ```
 
+## Remote Login on m4 (`i9 → m4`)
+
+Remote Login (`com.openssh.sshd`) on m4 lets AI agents on i9 run non-interactive commands on the Mac via `ssh -o BatchMode=yes m4 '<cmd>'` (Tailscale) or `m4eth` (direct Ethernet cable). Auth and source restrictions are layered across three files:
+
+- `/etc/ssh/sshd_config.d/90-keys-only.conf` (managed by [macstate](https://github.com/neuramance/macstate)): `PasswordAuthentication no`, `KbdInteractiveAuthentication no`, `PermitRootLogin no`.
+- `/etc/ssh/sshd_config.d/95-allow-i9.conf` (host-local, never overwritten by `macstate`): `AllowUsers` restricted to `w` from i9's tailnet IPv4/IPv6 and cable addresses, plus `DisableForwarding yes`, `AuthenticationMethods publickey`, `MaxAuthTries 3`, `LoginGraceTime 30`, `ClientAliveInterval 60`, `ClientAliveCountMax 3`.
+- `~/.ssh/authorized_keys` (`0600`): holds only i9's dedicated `~/.ssh/id_ed25519.pub` prefixed with `from="<i9-ts4>,<i9-ts6>,<i9-cable>",no-port-forwarding,no-agent-forwarding,no-X11-forwarding`.
+
+On i9, untracked `~/.ssh/config` defines `Host m4` and `Host m4eth` (`HostKeyAlias m4`) with `IdentitiesOnly yes`, `ForwardAgent no`, `ControlMaster auto`, `ControlPersist 600`, `ConnectTimeout 10` (`5` on cable), `ServerAliveInterval 15`, and `ServerAliveCountMax 3` so sessions fail cleanly when m4 sleeps or switches networks. `.zshenv` prepends `/opt/homebrew/bin`, `~/.bun/bin`, and `~/.elan/bin` so non-interactive `ssh m4` commands see Homebrew, Bun, and Elan tools. Remote commands run in `sshd-session`'s TCC context (Full Disk Access for remote users stays off), `w` has no passwordless `sudo`, and m4 sleeps on battery (`womp=0`). To recreate the root drop-ins on m4 (substituting i9's tailnet and cable addresses):
+
+```sh
+printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin no\n' | sudo tee /etc/ssh/sshd_config.d/90-keys-only.conf >/dev/null
+printf 'AllowUsers w@<i9-ts4> w@<i9-ts6> w@<i9-cable>\nDisableForwarding yes\nAuthenticationMethods publickey\nMaxAuthTries 3\nLoginGraceTime 30\nClientAliveInterval 60\nClientAliveCountMax 3\n' | sudo tee /etc/ssh/sshd_config.d/95-allow-i9.conf >/dev/null
+sudo chmod 644 /etc/ssh/sshd_config.d/90-keys-only.conf /etc/ssh/sshd_config.d/95-allow-i9.conf
+sudo /usr/sbin/sshd -t && sudo launchctl kickstart -k system/com.openssh.sshd
+```
+
 ## `pdash`
 
 [pdash](https://github.com/neuramance/pdash) is a dashboard that Claude Code edits on i9 and Next hot-reloads. On i9, `~/.config/systemd/user/pdash.service` runs its `pnpm dev` in `~/code/pdash`, which binds `next dev` to `127.0.0.1:3030`. Lingering starts it at boot, and it restarts 5 seconds after any exit, a clean one or a SIGTERM included, so only `systemctl --user stop pdash` keeps it down. After cloning the repository there and running `pnpm install` in it, start it with `systemctl --user enable --now pdash`.

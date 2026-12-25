@@ -319,7 +319,32 @@ echo "AirDrop DiscoverableMode: $(bounded 10 defaults read com.apple.sharingd Di
 echo "screen saver idleTime: $(bounded 10 defaults -currentHost read com.apple.screensaver idleTime 2>&1 | tail -1) (0 is never);\
  $(bounded 10 sysadminctl -screenLock status 2>&1 | sed -n 's/.*screenLock delay is/screen lock delay/p')"
 echo "sshd service: $(bounded 10 launchctl print-disabled system 2>/dev/null | awk -F' => ' '/"com\.openssh\.sshd"/ {print $2; found=1} END {if (!found) print "default"}'); effective settings: $(bounded 10 /usr/sbin/sshd -G |
-  awk '{k = tolower($1)} k ~ /^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin|allowusers)$/ {printf "%s=%s ", k, $2}')"
+  awk '{k = tolower($1)} k ~ /^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin|allowusers|authenticationmethods|maxauthtries|allowtcpforwarding|allowagentforwarding|disableforwarding)$/ {printf "%s=%s ", k, $2}')"
+sshd_dropin_issues=""
+for f in /etc/ssh /etc/ssh/sshd_config.d /etc/ssh/sshd_config.d/*.conf; do
+  owner=$(stat -f '%u' "$f" 2>/dev/null || echo "?")
+  mode=$(stat -f '%Lp' "$f" 2>/dev/null || echo "?")
+  [[ $owner != 0 || $mode =~ [2367]$ || $mode =~ [2367].$ ]] && sshd_dropin_issues="${sshd_dropin_issues}  $f (uid=$owner mode=$mode)"$'\n'
+done
+echo "sshd_config.d trust boundary: $([[ -n $sshd_dropin_issues ]] && printf 'UNSAFE\n%s' "${sshd_dropin_issues%$'\n'}" || echo ok)"
+if [[ -e $HOME/.ssh/authorized_keys ]]; then
+  ak_meta=$(stat -f 'uid=%u mode=%Lp' "$HOME/.ssh/authorized_keys" 2>/dev/null || echo "stat=?")
+  ak_summary=$(awk '
+    /^[[:space:]]*($|#)/ {next}
+    {
+      keys++
+      opts = $0
+      sub(/[[:space:]]+(ssh-|ecdsa-|sk-).*/, "", opts)
+      if (opts == $0 || opts ~ /^[[:space:]]*(ssh-|ecdsa-|sk-)/) opts = ""
+      if (opts !~ /(^|,)from="[^"]+"/) no_from++
+      if (opts !~ /(^|,)(restrict|no-port-forwarding)(,|$)/) allow_fwd++
+    }
+    END {printf "keys=%d missing_from=%d allow_port_fwd=%d", keys + 0, no_from + 0, allow_fwd + 0}
+  ' "$HOME/.ssh/authorized_keys")
+  echo "authorized_keys: $ak_meta $ak_summary"
+else
+  echo "authorized_keys: absent"
+fi
 fw_missing=$(bounded 10 /usr/libexec/ApplicationFirewall/socketfilterfw --listapps 2>/dev/null | awk '/^[0-9]+ : / {sub(/^[0-9]+ :  */, ""); sub(/[[:space:]]+$/, ""); print}' |
   while IFS= read -r app; do [[ -n $app && ! -e $app ]] && printf '  %s\n' "$app"; done)
 echo "firewall allow-list missing paths: $([[ -n $fw_missing ]] && printf '\n%s' "$fw_missing" || echo none)"

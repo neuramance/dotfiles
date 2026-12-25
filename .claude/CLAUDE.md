@@ -72,6 +72,10 @@ On i9, bind a dev server to `127.0.0.1` on a port from 3000 to 3099 and give the
 
 On i9, `/tmp`, the session scratchpad included, is RAM that every session shares, capped at 46 GiB. Keep build output and second checkouts on disk: point `CARGO_TARGET_DIR` or the tool's equivalent under `~/.cache`, and make a git worktree instead of copying a repository.
 
+## Remote macOS (m4)
+
+From i9, reach the user's MacBook Pro non-interactively with `ssh -o BatchMode=yes m4 '<cmd>'` (Tailscale) or `m4eth` (direct Ethernet cable). `w` has no passwordless `sudo` on m4 (give the user the exact `! sudo …` command instead), remote commands run under `sshd-session`'s TCC context (no Full Disk Access by default), and m4 sleeps on battery (`womp=0`). Do not disturb active GUI apps or sessions; follow `m4-audit` rules when inspecting or modifying m4.
+
 ## Browsers
 
 Drive a browser through the `chrome-devtools` MCP tools: this machine's own Google Chrome, headless, with a new empty profile each session. On i9 it reaches dev servers on loopback. Sign in to an app under test with that project's test account, never with the user's own credentials.
