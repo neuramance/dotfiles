@@ -127,7 +127,7 @@ backup_bundle() {
 		echo "UPDATED: $title ($existing_id)"
 	else
 		local new_id
-		new_id="$(run_on_target "$remote_cmd" | op_personal document create - --vault "$VAULT" --title "$title" --file-name "${title#DR: }" --tags "$tags" --format=json | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')" || rc=$?
+		new_id="$(run_on_target "$remote_cmd" | op_personal document create - --vault "$VAULT" --title "$title" --file-name "${title#DR: }" --tags "$tags" --format=json | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("uuid") or d.get("id") or "")')" || rc=$?
 		if (( rc == 42 )); then
 			echo "SKIP (no readable files): $title"
 			return 0
@@ -166,22 +166,22 @@ verify_bundle() {
 case "$CMD" in
 	backup)
 		(( DRY_RUN )) || load_docs_index
-		while IFS=$'\t' read -r title base rels; do
+		while IFS=$'\t' read -u 3 -r title base rels; do
 			backup_bundle "$title" "$base" "$rels"
-		done < <(core_bundles; extra_bundles)
+		done 3< <(core_bundles; extra_bundles)
 		;;
 	restore)
-		while IFS=$'\t' read -r title base rels; do
+		while IFS=$'\t' read -u 3 -r title base rels; do
 			restore_bundle "$title" "$base"
-		done < <(core_bundles)
-		while IFS=$'\t' read -r title base rels; do
+		done 3< <(core_bundles)
+		while IFS=$'\t' read -u 3 -r title base rels; do
 			restore_bundle "$title" "$base"
-		done < <(extra_bundles)
+		done 3< <(extra_bundles)
 		;;
 	verify)
-		while IFS=$'\t' read -r title base rels; do
+		while IFS=$'\t' read -u 3 -r title base rels; do
 			verify_bundle "$title"
-		done < <(core_bundles; extra_bundles)
+		done 3< <(core_bundles; extra_bundles)
 		;;
 	*)
 		echo "$USAGE" >&2
