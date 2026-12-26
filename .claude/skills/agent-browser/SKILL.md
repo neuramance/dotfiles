@@ -1,6 +1,6 @@
 ---
 name: agent-browser
-description: "Execute any browser or web task autonomously via fast, sandboxed headless Chrome on i9 using `agent-browser` (default for all web browsing, reading JS-rendered pages, filling forms, dashboards, scraping, `Agent-Secrets` logins, screenshots, and web/UI/SVG/React/a11y verification) or `chrome-devtools` CLI (Lighthouse, heap snapshots, traces; or last-resort MacBook `chrome-bridge` only when strictly blocked by personal sessions/CAPTCHAs/passkeys). Use whenever any task involves a web page, web app, URL, or browser action instead of asking the user to browse manually."
+description: "Autonomous web/browser tasks via API/CLI, headless agent-browser on i9 (default), chrome-devtools, or last-resort chrome-bridge."
 ---
 
 # Browser Automation on i9

@@ -74,15 +74,7 @@ From i9, reach the user's MacBook Pro non-interactively with `ssh -o BatchMode=y
 
 ## Browsers
 
-Execute web/browser tasks yourself — never end a turn handing the user manual browser steps or recommending `/browser` when you can run CLI/API or `agent-browser` via `run_command`. Pause only at genuine human-only gates (CAPTCHA/anti-bot, passkey/Touch ID/2FA, KYC, or explicit final approval), completing all pre-work and post-work autonomously.
-
-Use the fastest tier (load the `agent-browser` skill for syntax and workflows):
-0. **API / CLI / MCP / `agent-browser read <url>` (~100–250 ms, zero browser)** — always skip launching Chrome when a direct API, CLI (`gh`, `curl -fsSL --max-time 15`), MCP, or `agent-browser read <url>` (pure Rust HTTP + markdown/`llms.txt`/readability extraction) gets the data.
-1. **Headless `agent-browser` on i9 (~150–350 ms, default for all browser tasks)** — JS-rendered reads, forms, dashboards, scraping, screenshots, and UI checks. Collapse turns with `batch --bail`, use `snapshot -i -c` / `diff snapshot`, prefer announced `webmcp` tools or HTTP-first `flow`s, and delegate multi-step (`>2` interactions) loops to a `flash` subagent. Sign in only with a project test account or an item from the personal `my.1password.com` read-only `Agent-Secrets` vault (never work/corporate 1Password; never echo secrets).
-2. **Headless `chrome-devtools` on i9** — Lighthouse, heap snapshots, and DevTools traces only.
-3. **MacBook `chrome-bridge` (last resort only, gated by `PreToolUse` `browser-guard`)** — mechanically blocked unless the user explicitly requests `/browser` / `chrome-bridge` / MacBook Chrome and confirms. Use only when headless `agent-browser` is strictly blocked by an un-delegated personal session, CAPTCHA/passkey/KYC gate, or an explicit user request to watch live. Never run `agent-browser --auto-connect` against live user Chrome.
-
-Project test suites run their pinned browser. Never download a browser or pass `--no-sandbox`.
+Execute web/browser tasks yourself — never hand the user manual steps or recommend `/browser` when an API/CLI or headless `agent-browser` works. Load the `agent-browser` skill for the tiered workflow (0: API/CLI/`agent-browser read`, 1: headless `agent-browser` on i9 with `Agent-Secrets`, 2: headless `chrome-devtools`, 3: `browser-guard`-gated MacBook `chrome-bridge` last resort only), pausing only at genuine human-only gates (CAPTCHA/passkey/2FA/KYC/approval). Project test suites run their pinned browser; never download browsers, pass `--no-sandbox`, touch work 1Password, echo secrets, or run `agent-browser --auto-connect` on live Chrome.
 
 ## Parallelism
 
