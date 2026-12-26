@@ -31,6 +31,6 @@ if [[ -z "${VALUE}" ]]; then
     exit 1
 fi
 
-agent-browser --session "${SESSION}" fill -- "${SELECTOR}" "${VALUE}" >/dev/null
+agent-browser --session "${SESSION}" fill "${SELECTOR}" -- "${VALUE}" >/dev/null
 unset VALUE
 echo "filled ${SELECTOR} in session ${SESSION} from ${VAULT}"

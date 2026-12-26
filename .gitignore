@@ -99,7 +99,10 @@
 !.local/bin/agy-gemini-proxy.mjs
 !.local/bin/chrome-bridge-receive
 !.local/bin/chrome-devtools
+!.local/bin/dr-vault
 !.local/bin/gmail
+!.local/bin/gmail-neuramance
+!.local/bin/gmail-personal
 !.local/bin/op-agent
 !.local/bin/slack
 !.local/bin/wifi-speed

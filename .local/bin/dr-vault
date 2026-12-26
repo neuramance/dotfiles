@@ -1,0 +1,190 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+VAULT="${OP_DR_VAULT:-Personal}"
+USAGE="usage: dr-vault <backup|restore|verify> <m4|i9> [--dry-run]"
+
+if [[ $# -lt 2 || $# -gt 3 ]]; then
+	echo "$USAGE" >&2
+	exit 2
+fi
+
+CMD="$1"
+HOST="$2"
+DRY_RUN=0
+if [[ "${3:-}" == "--dry-run" ]]; then
+	DRY_RUN=1
+elif [[ -n "${3:-}" ]]; then
+	echo "$USAGE" >&2
+	exit 2
+fi
+
+case "$HOST" in
+	m4|i9) ;;
+	*) echo "dr-vault: host must be m4 or i9" >&2; exit 2 ;;
+esac
+
+export OP_BIOMETRIC_UNLOCK_ENABLED=true
+ACCOUNT_UUID="${OP_DR_ACCOUNT:-}"
+if [[ -z "$ACCOUNT_UUID" ]]; then
+	ACCOUNT_UUID="$(op account list --format=json | python3 -c '
+import json, sys
+for a in json.load(sys.stdin):
+    url = (a.get("url") or "").lower()
+    if url in ("my.1password.com", "my.1password.ca", "my.1password.eu") or url.startswith(("https://my.1password.com", "https://my.1password.ca", "https://my.1password.eu")):
+        print(a["account_uuid"])
+        sys.exit(0)
+sys.exit(1)
+')" || { echo "dr-vault: no personal my.1password.* account found in op CLI" >&2; exit 1; }
+fi
+
+op_personal() {
+	op --account "$ACCOUNT_UUID" "$@"
+}
+
+run_on_target() {
+	local local_host
+	local_host="$(hostname -s 2>/dev/null || hostname)"
+	if [[ "$local_host" == "$HOST" ]]; then
+		bash -euo pipefail -c "$1"
+	else
+		ssh -o BatchMode=yes "$HOST" "bash -euo pipefail -c $(printf '%q' "$1")"
+	fi
+}
+
+TARGET_HOME="$(run_on_target 'printf %s "$HOME"')"
+TARGET_OS="$(run_on_target 'uname -s')"
+
+core_bundles() {
+	case "$HOST" in
+		m4)
+			printf '%s\t%s\t%s\n' \
+				"DR: m4-core.tar.gz" "$TARGET_HOME" ".ssh/id_ed25519 .ssh/id_ed25519.pub .ssh/i9-tunnel .ssh/i9-tunnel.pub .ssh/agentforge-operator.pem .ssh/helios.pem .ssh/config .ssh/allowed_signers .ssh/authorized_keys .gitconfig.local .zsh_aliases.local .zsh_secrets .aws/config .aws/credentials .claude/settings.json .codex/config.toml .gemini/antigravity-cli/settings.json .gemini/config/config.json .claude/skills/m4-audit/known-state.local.md Library/LaunchAgents/com.w.chrome-bridge-i9.plist .git/hooks/pre-commit .config/dr-vault/extra.tsv" \
+				"DR: gmail-neuramance.tar.gz" "$TARGET_HOME" ".config/gmail-neuramance/client.json .config/gmail-neuramance/token.json" \
+				"DR: gmail-personal.tar.gz" "$TARGET_HOME" ".config/gmail-personal/client.json .config/gmail-personal/token.json"
+			;;
+		i9)
+			printf '%s\t%s\t%s\n' \
+				"DR: i9-core.tar.gz" "$TARGET_HOME" ".ssh/id_ed25519 .ssh/id_ed25519.pub .ssh/id_ed25519_signing .ssh/id_ed25519_signing.pub .ssh/config .ssh/allowed_signers .ssh/authorized_keys .gitconfig.local .zsh_aliases.local .zsh_secrets .aws/config .claude/settings.json .codex/config.toml .gemini/antigravity-cli/settings.json .gemini/config/config.json .claude/skills/i9-audit/known-state.local.md .local/share/nessie/credentials.json .git/hooks/pre-commit .config/dr-vault/extra.tsv" \
+				"DR: i9-op-agent.tar.gz" "$TARGET_HOME" ".config/op/service-account.env" \
+				"DR: gmail-neuramance.tar.gz" "$TARGET_HOME" ".config/gmail-neuramance/client.json .config/gmail-neuramance/token.json"
+			;;
+	esac
+}
+
+extra_bundles() {
+	local extra_content
+	extra_content="$(run_on_target '[[ -f "$HOME/.config/dr-vault/extra.tsv" ]] && cat "$HOME/.config/dr-vault/extra.tsv" || true')"
+	[[ -n "$extra_content" ]] || return 0
+	printf '%s\n' "$extra_content" | while IFS=$'\t' read -r title bhost base rels; do
+		[[ -z "${title:-}" || "${title:0:1}" == "#" ]] && continue
+		if [[ "$bhost" == "$HOST" || "$bhost" == "both" ]]; then
+			printf '%s\t%s\t%s\n' "$title" "${base//\$HOME/$TARGET_HOME}" "$rels"
+		fi
+	done
+}
+
+DOCS_JSON=""
+load_docs_index() {
+	DOCS_JSON="$(op_personal item list --vault "$VAULT" --categories Document --format=json)"
+}
+
+doc_id_by_title() {
+	printf '%s' "$DOCS_JSON" | python3 -c '
+import json, sys
+target = sys.argv[1]
+for it in json.load(sys.stdin):
+    if it.get("title") == target:
+        print(it["id"])
+        break
+' "$1"
+}
+
+backup_bundle() {
+	local title="$1" base="$2" rels="$3" tags="dr-backup,$HOST"
+	if [[ "$title" == "DR: gmail-neuramance.tar.gz" ]]; then
+		tags="dr-backup,m4,i9"
+	fi
+	local remote_cmd
+	remote_cmd="$(printf 'cd %q && existing=(); for p in %s; do [[ -r "$p" ]] && existing+=("$p"); done; (( ${#existing[@]} > 0 )) || exit 42; if [[ "$(uname -s)" == "Darwin" ]]; then COPYFILE_DISABLE=1 tar --no-mac-metadata -czf - "${existing[@]}"; else tar -czf - "${existing[@]}"; fi' "$base" "$rels")"
+	if (( DRY_RUN )); then
+		local list_cmd
+		list_cmd="$(printf 'cd %q && for p in %s; do [[ -r "$p" ]] && echo "  + $p" || echo "  - $p (missing/unreadable)"; done' "$base" "$rels")"
+		echo "[dry-run] backup $title (base=$base, tags=$tags)"
+		run_on_target "$list_cmd"
+		return 0
+	fi
+	local existing_id
+	existing_id="$(doc_id_by_title "$title")"
+	local rc=0
+	if [[ -n "$existing_id" ]]; then
+		run_on_target "$remote_cmd" | op_personal document edit "$existing_id" - --vault "$VAULT" --title "$title" --file-name "${title#DR: }" --tags "$tags" >/dev/null || rc=$?
+		if (( rc == 42 )); then
+			echo "SKIP (no readable files): $title"
+			return 0
+		fi
+		(( rc == 0 )) || return "$rc"
+		echo "UPDATED: $title ($existing_id)"
+	else
+		local new_id
+		new_id="$(run_on_target "$remote_cmd" | op_personal document create - --vault "$VAULT" --title "$title" --file-name "${title#DR: }" --tags "$tags" --format=json | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')" || rc=$?
+		if (( rc == 42 )); then
+			echo "SKIP (no readable files): $title"
+			return 0
+		fi
+		(( rc == 0 )) || return "$rc"
+		echo "CREATED: $title ($new_id)"
+	fi
+}
+
+restore_bundle() {
+	local title="$1" base="$2"
+	if [[ "$title" == "DR: gmail-personal.tar.gz" && ( "$HOST" != "m4" || "$TARGET_OS" != "Darwin" ) ]]; then
+		echo "dr-vault: refusing to restore gmail-personal on non-macOS host ($HOST / $TARGET_OS)" >&2
+		exit 1
+	fi
+	if (( DRY_RUN )); then
+		echo "[dry-run] restore $title -> $base"
+		op_personal document get "$title" --vault "$VAULT" | tar -tzvf -
+		return 0
+	fi
+	local extract_cmd
+	extract_cmd="$(printf 'umask 077 && mkdir -p %q && tar -xzf - -C %q' "$base" "$base")"
+	op_personal document get "$title" --vault "$VAULT" | run_on_target "$extract_cmd"
+	echo "RESTORED: $title -> $base"
+}
+
+verify_bundle() {
+	local title="$1"
+	local files
+	files="$(op_personal document get "$title" --vault "$VAULT" | tar -tzf -)"
+	local count
+	count="$(printf '%s\n' "$files" | grep -c .)"
+	echo "VERIFIED: $title ($count files)"
+}
+
+case "$CMD" in
+	backup)
+		(( DRY_RUN )) || load_docs_index
+		while IFS=$'\t' read -r title base rels; do
+			backup_bundle "$title" "$base" "$rels"
+		done < <(core_bundles; extra_bundles)
+		;;
+	restore)
+		while IFS=$'\t' read -r title base rels; do
+			restore_bundle "$title" "$base"
+		done < <(core_bundles)
+		while IFS=$'\t' read -r title base rels; do
+			restore_bundle "$title" "$base"
+		done < <(extra_bundles)
+		;;
+	verify)
+		while IFS=$'\t' read -r title base rels; do
+			verify_bundle "$title"
+		done < <(core_bundles; extra_bundles)
+		;;
+	*)
+		echo "$USAGE" >&2
+		exit 2
+		;;
+esac

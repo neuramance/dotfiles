@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+set -euo pipefail
+GMAIL_CONFIG_DIR="$HOME/.config/gmail-neuramance" exec "$HOME/.local/bin/gmail" "$@"

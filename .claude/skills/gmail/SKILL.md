@@ -5,7 +5,18 @@ description: "Read, search, draft, and send emails on your Gmail account through
 
 # Gmail
 
-Global zero-dependency Gmail REST API CLI at `~/.local/bin/gmail`, authenticated with least-privilege OAuth 2.0 (`gmail.readonly` + `gmail.compose`) stored in `~/.config/gmail/` (`0700` dir, `0600` files). Works identically across all repositories on Linux and macOS in both `agy` and Claude Code with zero MCP servers.
+Global zero-dependency Gmail REST API CLI at `~/.local/bin/gmail` (backed by `~/.local/share/gmail-cli/gmail.ts`), authenticated with least-privilege OAuth 2.0 stored in per-profile config directories (`0700` dir, `0600` files). Works identically across all repositories on Linux and macOS in both `agy` and Claude Code with zero MCP servers.
+
+## Profiles & Trust Boundaries
+
+| Command | Profile | Config Dir | Hosts | Scopes |
+|---|---|---|---|---|
+| `gmail` | Default account | `~/.config/gmail` | `m4` & `i9` | `gmail.readonly` + `gmail.compose` |
+| `gmail-neuramance` | Neuramance Workspace | `~/.config/gmail-neuramance` | `m4` & `i9` | `gmail.readonly` + `gmail.compose` |
+| `gmail-personal` | Personal Gmail | `~/.config/gmail-personal` | **`m4` only** | **`gmail.readonly` only** (API-enforced no draft/send) |
+
+- Always pick the exact wrapper matching the mailbox requested. Never sync `~/.config/gmail-personal` to `i9`; the wrapper refuses to run on Linux.
+- Any custom profile can also be targeted via `GMAIL_CONFIG_DIR=/path/to/dir gmail ...`.
 
 ## Commands
 
@@ -80,14 +91,18 @@ gmail send --draft <draftId>
 
 ### Authenticate on a new machine (or re-authenticate)
 
-1. Place your Google OAuth Desktop client JSON at `~/.config/gmail/client.json` (`chmod 700 ~/.config/gmail && chmod 600 ~/.config/gmail/client.json`).
+1. Place a matching Google OAuth Desktop client JSON at `<configDir>/client.json` (`chmod 700 <configDir> && chmod 600 <configDir>/client.json`). Keep work and personal OAuth clients strictly separate.
 2. Run:
 
 ```sh
-gmail auth login --email you@example.com
+# On i9 (forwarded to MacBook Chrome via i9-tunnel on 3000-3099):
+gmail-neuramance auth login --email you@example.com
+
+# Locally on macOS (use a port outside i9-tunnel's 3000-3099 range, e.g. 3199):
+gmail-personal auth login --port 3199 --email you@example.com --readonly
 ```
 
-Listens on `127.0.0.1:3099` (reachable directly on macOS or via `i9-tunnel` from a remote Linux host).
+Default port is `3099` (reachable via `i9-tunnel` from `i9`); `--port` accepts any loopback port `1024-65535`. Pass `--readonly` for API-enforced read-only access (`gmail.readonly` only).
 
 ## Safety Rules
 

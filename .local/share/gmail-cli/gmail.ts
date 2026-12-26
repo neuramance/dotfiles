@@ -30,8 +30,8 @@ const SEARCH_DEFAULT_LIMIT = 20
 const SEARCH_MAX_LIMIT = 100
 const MAX_RAW_BYTES = 25 * 1024 * 1024
 const DEFAULT_OAUTH_PORT = 3099
-const MIN_TUNNEL_PORT = 3000
-const MAX_TUNNEL_PORT = 3099
+const MIN_OAUTH_PORT = 1024
+const MAX_OAUTH_PORT = 65535
 
 const MAX_RECIPIENTS_PER_SEND = 10
 const DUPLICATE_SEND_WINDOW_MS = 5 * 60 * 1_000
@@ -47,7 +47,7 @@ const EMAIL_ADDR_RE = /^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\]{2,
 
 const USAGE = [
 	"usage:",
-	"  gmail auth login [--port <3000-3099>] [--email <addr>] [--modify]",
+	"  gmail auth login [--port <1024-65535>] [--email <addr>] [--readonly | --modify]",
 	"  gmail auth status",
 	"  gmail profile",
 	"  gmail labels",
@@ -175,7 +175,22 @@ type RequestOptions = {
 	idempotent: boolean
 }
 
-const configDir = (): string => join(homedir(), ".config", "gmail")
+const configDir = (): string => {
+	const override = process.env.GMAIL_CONFIG_DIR?.trim()
+	if (!override) {
+		return join(homedir(), ".config", "gmail")
+	}
+	const expanded =
+		override === "~"
+			? homedir()
+			: override.startsWith("~/")
+				? join(homedir(), override.slice(2))
+				: resolve(override)
+	if (expanded === homedir() || expanded === "/") {
+		fail(`refusing unsafe GMAIL_CONFIG_DIR: ${expanded}`)
+	}
+	return expanded
+}
 const clientPath = (): string => join(configDir(), "client.json")
 const tokenPath = (): string => join(configDir(), "token.json")
 const sendLogPath = (): string => join(configDir(), "send-log.json")
@@ -945,16 +960,17 @@ const cmdAuthLogin = async (args: Array<string>): Promise<void> => {
 	let port = DEFAULT_OAUTH_PORT
 	let loginHint = ""
 	let includeModify = false
+	let readOnly = false
 	for (let i = 0; i < args.length; i++) {
 		const arg = args[i]!
 		if (arg === "--port") {
 			const next = args[++i]
 			if (!next || !POSITIVE_INT_RE.test(next)) {
-				fail("--port requires a port number between 3000 and 3099")
+				fail(`--port requires a port number between ${MIN_OAUTH_PORT} and ${MAX_OAUTH_PORT}`)
 			}
 			port = Number(next)
-			if (port < MIN_TUNNEL_PORT || port > MAX_TUNNEL_PORT) {
-				fail(`--port must be between ${MIN_TUNNEL_PORT} and ${MAX_TUNNEL_PORT}`)
+			if (port < MIN_OAUTH_PORT || port > MAX_OAUTH_PORT) {
+				fail(`--port must be between ${MIN_OAUTH_PORT} and ${MAX_OAUTH_PORT}`)
 			}
 		} else if (arg === "--email") {
 			loginHint = args[++i] ?? ""
@@ -963,15 +979,22 @@ const cmdAuthLogin = async (args: Array<string>): Promise<void> => {
 			}
 		} else if (arg === "--modify") {
 			includeModify = true
+		} else if (arg === "--readonly") {
+			readOnly = true
 		} else {
 			fail(`unknown flag: ${arg}`)
 		}
 	}
+	if (includeModify && readOnly) {
+		fail("--readonly and --modify cannot be combined")
+	}
 
 	const client = loadClient()
-	const scopes = includeModify
-		? [SCOPE_READONLY, SCOPE_COMPOSE, SCOPE_MODIFY]
-		: [SCOPE_READONLY, SCOPE_COMPOSE]
+	const scopes = readOnly
+		? [SCOPE_READONLY]
+		: includeModify
+			? [SCOPE_READONLY, SCOPE_COMPOSE, SCOPE_MODIFY]
+			: [SCOPE_READONLY, SCOPE_COMPOSE]
 	const codeVerifier = randomBytes(32).toString("base64url")
 	const codeChallenge = createHash("sha256").update(codeVerifier).digest("base64url")
 	const state = randomBytes(24).toString("base64url")
