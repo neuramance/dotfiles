@@ -74,15 +74,15 @@ From i9, reach the user's MacBook Pro non-interactively with `ssh -o BatchMode=y
 
 ## Browsers
 
-**Execute browser tasks yourself — never end a turn giving the user manual browser instructions ("open X, click Y, copy Z") or recommending `/browser` when you can complete the task via CLI/API or `agent-browser`.** Only pause for the user at an actual human-only gate (CAPTCHA/anti-bot, hardware passkey/Touch ID/2FA, KYC, or explicit final approval), and do all pre-work and post-work autonomously.
+Execute web/browser tasks yourself — never end a turn handing the user manual browser steps or recommending `/browser` when you can run CLI/API or `agent-browser` via `run_command`. Pause only at genuine human-only gates (CAPTCHA/anti-bot, passkey/Touch ID/2FA, KYC, or explicit final approval), completing all pre-work and post-work autonomously.
 
-Use the fastest tier that can complete the task (load the `agent-browser` skill for syntax and flags):
-1. **API / CLI / MCP (no browser):** Prefer direct APIs, CLIs, `curl`, or OAuth MCP (credentials via `op-agent run` from the user's personal `my.1password.com` `Agent-Secrets` vault) whenever available.
-2. **Default for all browser work — headless `agent-browser` on i9:** Use `agent-browser` via `run_command` for browsing, reading JS-rendered pages (`read`), filling forms, dashboards, scraping, screenshots, and web/UI verification. Batch steps (`agent-browser batch --bail`, `snapshot -i -c`, `diff snapshot`), persist reusable profiles under `~/.cache/agent-browser/profiles/<name>`, and delegate multi-step browser loops to a `flash` subagent so intermediate snapshots stay out of main context. For logins, use a project test account or an item from the personal `my.1password.com` read-only `Agent-Secrets` vault via `agent-browser-op-fill` (check `op-agent item list --vault Agent-Secrets`; never access work/corporate 1Password accounts; never echo secrets to stdout or context).
-3. **Headless specialist on i9:** Use `chrome-devtools --headless` only for Lighthouse audits, heap snapshots, or DevTools traces.
-4. **Last resort only — tunneled MacBook Chrome (`chrome-bridge`):** Never touch the user's MacBook Chrome unless headless `agent-browser` is genuinely blocked by an existing personal signed-in session not in `Agent-Secrets`, a CAPTCHA/passkey/KYC/consent click the user must complete, or an explicit user request to watch live. When truly required, follow the `agent-browser` skill (`chrome-devtools` with one warm `CHROME_DEVTOOLS_SESSION_ID` or reusing an existing `/browser` subagent via `send_message`); never run `agent-browser --auto-connect` against a live user Chrome instance (upstream bug `#2947`).
+Use the fastest tier (load the `agent-browser` skill for syntax and workflows):
+1. **API / CLI / MCP** — skip the browser whenever a direct API, CLI, or MCP works.
+2. **Headless `agent-browser` on i9 (default)** — all browsing, JS-rendered reads, forms, dashboards, scraping, screenshots, and UI checks; delegate multi-step loops to a `flash` subagent. Sign in only with a project test account or an item from the personal `my.1password.com` read-only `Agent-Secrets` vault (never work/corporate 1Password; never echo secrets).
+3. **Headless `chrome-devtools` on i9** — Lighthouse, heap snapshots, and DevTools traces only.
+4. **MacBook `chrome-bridge` (last resort only)** — never touch MacBook Chrome unless headless `agent-browser` is strictly blocked by an un-delegated personal session, CAPTCHA/passkey/KYC gate, or an explicit user request to watch live. Never run `agent-browser --auto-connect` against live user Chrome.
 
-A project's existing browser suite or script runs the browser that project pins. Never download a browser (`playwright install`, Puppeteer's Chromium, Chrome for Testing) and never pass `--no-sandbox`.
+Project test suites run their pinned browser. Never download a browser or pass `--no-sandbox`.
 
 ## Parallelism
 
