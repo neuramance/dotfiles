@@ -1,6 +1,6 @@
 ---
 name: i9-audit
-description: Audit the i9 server's health, capacity, security, and hygiene from measured evidence, fix verified defects the request authorizes, and report what needs a decision. Use for requests such as "how is the server doing", "is anything taking too much space or resources", or "audit, clean up, optimize, or back up/restore i9".
+description: Audit, diagnose, optimize, or back up/restore the i9 server for health, capacity, security, or hygiene.
 ---
 
 # i9 audit

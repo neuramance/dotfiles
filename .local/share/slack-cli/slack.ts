@@ -526,6 +526,10 @@ const parsePositiveInt = (flag: string, raw: string): number => {
 const main = async (): Promise<void> => {
 	const rawArgs = process.argv.slice(2)
 	const args = rawArgs[0] === "--" ? rawArgs.slice(1) : rawArgs
+	if (args.length === 0 || args[0] === "-h" || args[0] === "--help" || args[0] === "help") {
+		process.stdout.write(`${USAGE}\n`)
+		return
+	}
 	const positional: Array<string> = []
 	let all = false
 	let broadcast = false

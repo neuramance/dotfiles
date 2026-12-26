@@ -1,6 +1,6 @@
 ---
 name: m4-audit
-description: Audit m4, the M4 Max MacBook Pro all work happens on, for CPU, energy, memory, battery, disk, security, and hygiene from measured evidence, explain what Activity Monitor shows, fix verified defects the request authorizes, and report what needs a decision. Use for requests such as "why is Docker using so much energy", "what is eating CPU or memory on my Mac", "is anything draining the battery or taking too much space", or "audit, clean up, optimize, or back up/restore m4".
+description: Audit, diagnose, optimize, or back up/restore m4 (MacBook Pro) for CPU, energy, memory, battery, disk, security, or hygiene.
 ---
 
 # m4 audit
