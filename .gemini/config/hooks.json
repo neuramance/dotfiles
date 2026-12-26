@@ -1,4 +1,28 @@
 {
+  "browser-guard": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "$HOME/.gemini/config/hooks/browser-guard.sh browser",
+            "timeout": 5,
+            "type": "command"
+          }
+        ],
+        "matcher": "browser_.*"
+      },
+      {
+        "hooks": [
+          {
+            "command": "$HOME/.gemini/config/hooks/browser-guard.sh command",
+            "timeout": 5,
+            "type": "command"
+          }
+        ],
+        "matcher": "run_command"
+      }
+    ]
+  },
   "dev-server": {
     "SessionStart": [
       {

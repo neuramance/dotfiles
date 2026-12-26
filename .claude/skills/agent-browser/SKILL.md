@@ -11,16 +11,30 @@ and wrapped in `~/.local/bin/` to use i9's system `/usr/bin/google-chrome`, keep
 
 ## Strict Execution Order
 
-Complete doable web steps autonomously before ending your turn; never hand the user a manual browser checklist or recommend `/browser` when you can run `agent-browser` (or an API/CLI) yourself.
+Complete doable web steps autonomously before ending your turn; never hand the user a manual browser checklist or recommend `/browser` when you can run an API/CLI or `agent-browser` yourself.
 
-1. **API / CLI / MCP** — skip the browser if an API, CLI, `curl`, or OAuth MCP does the job.
-2. **Headless `agent-browser` on i9 (default for all browser tasks)** — browsing, reading JS-rendered pages, filling forms, dashboards, scraping, screenshots, verification, and `Agent-Secrets` logins.
-3. **Headless `chrome-devtools` on i9** — Lighthouse audits, heap snapshots, and DevTools traces only.
-4. **MacBook `chrome-bridge` (last resort only)** — ONLY when headless `agent-browser` is genuinely blocked by an existing personal signed-in session not in `Agent-Secrets`, a CAPTCHA/anti-bot/passkey/KYC/consent click, or an explicit user request to watch live.
+0. **Zero-Browser API / CLI / MCP / `agent-browser read <url>` (~100–250 ms)** — skip launching Chrome whenever a direct API, CLI (`gh`, `curl`), MCP, or `agent-browser read <url>` does the job.
+1. **Headless `agent-browser` on i9 (~150–350 ms, default for all browser tasks)** — JS-rendered pages, forms, dashboards, scraping, screenshots, verification, and `Agent-Secrets` logins.
+2. **Headless `chrome-devtools` on i9** — Lighthouse audits, heap snapshots, and DevTools traces only.
+3. **MacBook `chrome-bridge` (last resort only, gated by `PreToolUse` `browser-guard`)** — mechanically blocked unless the user explicitly asks for `/browser` / `chrome-bridge` / MacBook Chrome and confirms. Use ONLY when headless `agent-browser` is genuinely blocked by an existing personal signed-in session not in `Agent-Secrets`, a CAPTCHA/anti-bot/passkey/KYC/consent click, or an explicit user request to watch live.
 
-## Default: `agent-browser` (fast, token-lean, parallel-safe)
+## Tier 0: Zero-Browser Fast Paths (`100–250 ms`, zero Chrome process)
 
-Run `agent-browser skills get core` (or `agent-browser --help`) if you need full syntax. Always use an isolated deterministic `--session` (never `$$`, which changes on every shell call, and never the shared default unnamed session). For quick text extraction from a JS-rendered page, use `agent-browser --session "$S" read <url>` (then `close` when done). Core interactive loop:
+Before starting any browser session, check whether a direct HTTP/CLI call solves the task in one shot:
+
+- **Docs, articles, and static/SSR pages (`agent-browser read <url>`):** pure Rust HTTP fetch (no Chrome launched). Prefers `Accept: text/markdown`, tries `<url>.md`, walks ancestor `llms.txt`, and falls back to readable HTML extraction:
+  ```sh
+  agent-browser read https://docs.example.com/guide
+  agent-browser read https://docs.example.com/guide --outline
+  agent-browser read https://docs.example.com/guide --filter auth
+  agent-browser read https://docs.example.com/guide --llms index
+  ```
+- **Direct APIs & CLIs:** use `gh api` / `gh pr` / `gh issue` for GitHub, `curl -fsSL --max-time 15` for JSON APIs (Reddit `.json`, HN Algolia `hn.algolia.com/api/v1/`, Wikipedia REST, PyPI/npm/crates.io JSON, SEC EDGAR, arXiv, SAM.gov), and installed OAuth CLIs/MCPs instead of scraping web UIs.
+- **Repeated web workflows (HTTP-first `flow`s):** record once with `--capture flow` + `agent-browser flow save <name> --param key=<val>`, then replay with `agent-browser flow run <name> --param key=<val>` (runs over direct HTTP first, falling back to the page only if the response shape changes).
+
+## Tier 1 (Default): Headless `agent-browser` on i9 (fast, token-lean, parallel-safe)
+
+Run `agent-browser skills get core` (or `agent-browser --help`) if you need full syntax. Always use an isolated deterministic `--session` (never `$$`, which changes on every shell call, and never the shared default unnamed session). Use `agent-browser --session "$S" read` (no URL) to extract clean text from the active tab's rendered DOM. Core interactive loop:
 
 ```sh
 S="$(agent-browser session id --scope worktree --prefix agy)"
@@ -40,6 +54,7 @@ agent-browser --session "$S" close
 - Use a unique `--prefix <task>` when parallel subagents run in the same worktree, and always close your session (`agent-browser --session "$S" close`) when finished (`~/.local/bin/agent-browser` defaults `AGENT_BROWSER_IDLE_TIMEOUT_MS=600000`, `AGENT_BROWSER_MAX_OUTPUT=50000`, and `AGENT_BROWSER_CONTENT_BOUNDARIES=1`).
 - Prefer `snapshot -i -c` (`@e1` refs) and `diff snapshot` for post-action deltas over full DOM dumps; use `batch --bail`
   to pipeline multiple steps in one shell call (note: `click` rejects unknown flags like `--observe`).
+- When `open` announces **WebMCP** tools matching the task, invoke them directly (`agent-browser --session "$S" webmcp list <tool> --frame <id> --json` then `webmcp invoke <tool> --frame <id> '{...}'`) instead of clicking through the UI.
 - For SVG/canvas UI verification, use `screenshot --annotate` (draws numbered hitbox labels) and inspect the PNG with
   `read_file`.
 - Also built in: `vitals`, `a11y`, `react tree|inspect|renders`, `network har start|stop`, `diff screenshot`, and
@@ -69,7 +84,7 @@ Always run `chrome-devtools stop` when done.
 
 ## Last Resort Only: MacBook Signed-In Chrome (via `chrome-bridge`)
 
-Never use MacBook Chrome when an API/CLI or headless `agent-browser` (including persistent `--profile` + `Agent-Secrets`) can complete the task. Use it **only** when genuinely blocked by an existing personal signed-in session not in `Agent-Secrets`, a CAPTCHA/anti-bot/hardware passkey/Touch ID/KYC gate, or an explicit user request to watch live.
+Never use MacBook Chrome when an API/CLI or headless `agent-browser` (including persistent `--profile` + `Agent-Secrets`) can complete the task. `agy`'s `PreToolUse` `browser-guard` hook (`~/.gemini/config/hooks/browser-guard.sh`) mechanically denies `browser_*`, `chrome-devtools --autoConnect`, and `127.0.0.1:9222` CDP attaches unless the user's message explicitly requests `/browser`, `chrome-bridge`, or MacBook Chrome (in which case it forces a confirmation prompt). Use it **only** when genuinely blocked by an existing personal signed-in session not in `Agent-Secrets`, a CAPTCHA/anti-bot/hardware passkey/Touch ID/KYC gate, or an explicit user request to watch live.
 
 When strictly required, check that `~/.config/google-chrome/DevToolsActivePort` exists (populated by `~/.local/bin/chrome-bridge-receive` over the `127.0.0.1:9222` bridge from `chrome://inspect/#remote-debugging` on the MacBook), then attach with `chrome-devtools` CLI (fastest for deterministic/scripted steps) or `/browser` in `agy` (best for open-ended visual exploration or video recording):
 

@@ -51,6 +51,7 @@
 !.gemini/config/AGENTS.md
 !.gemini/config/GEMINI.md
 !.gemini/config/hooks/
+!.gemini/config/hooks/browser-guard.sh
 !.gemini/config/hooks/herdr-agent-state.sh
 !.gemini/config/hooks.json
 !.gemini/config/mcp_config.json

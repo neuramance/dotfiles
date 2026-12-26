@@ -1,10 +1,16 @@
-#!/usr/bin/env bash
-set -euo pipefail
-mkdir -p "$HOME/.cache/agent-browser/tmp"
-export TMPDIR="$HOME/.cache/agent-browser/tmp"
+#!/bin/sh
+set -eu
+export TMPDIR="${HOME}/.cache/agent-browser/tmp"
+[ -d "$TMPDIR" ] || mkdir -p "$TMPDIR"
 export AGENT_BROWSER_NO_VERSION_CHECK=1
 export AGENT_BROWSER_IDLE_TIMEOUT_MS="${AGENT_BROWSER_IDLE_TIMEOUT_MS:-600000}"
 export AGENT_BROWSER_MAX_OUTPUT="${AGENT_BROWSER_MAX_OUTPUT:-50000}"
 export AGENT_BROWSER_CONTENT_BOUNDARIES="${AGENT_BROWSER_CONTENT_BOUNDARIES:-1}"
 unset CI
-exec "$HOME/.local/share/mise/shims/agent-browser" "$@"
+BIN_DIR="${HOME}/.local/share/mise/installs/npm-agent-browser/latest/node_modules/agent-browser/bin"
+for BIN in "$BIN_DIR/agent-browser-linux-x64" "$BIN_DIR/agent-browser-darwin-arm64"; do
+  if [ -x "$BIN" ]; then
+    exec "$BIN" "$@"
+  fi
+done
+exec "${HOME}/.local/share/mise/shims/agent-browser" "$@"
