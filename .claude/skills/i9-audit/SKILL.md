@@ -1,6 +1,6 @@
 ---
 name: i9-audit
-description: Audit the i9 server's health, capacity, security, and hygiene from measured evidence, fix verified defects the request authorizes, and report what needs a decision. Use for requests such as "how is the server doing", "is anything taking too much space or resources", or "audit, clean up, or optimize i9".
+description: Audit the i9 server's health, capacity, security, and hygiene from measured evidence, fix verified defects the request authorizes, and report what needs a decision. Use for requests such as "how is the server doing", "is anything taking too much space or resources", or "audit, clean up, optimize, or back up/restore i9".
 ---
 
 # i9 audit
@@ -13,6 +13,7 @@ Produce an evidence-backed account of what on i9 is broken, at risk, or wasteful
 - Run on i9. From another host, run the same commands through `ssh i9`.
 - i9 is shared: act only on `w`'s processes, files, and the system configuration; report what belongs to other users. Other sessions change the machine while you work, so recheck a target immediately before acting on it.
 - Never print secrets. Read single keys (`sudo netplan get ethernets.enp3s0`) rather than whole files from `/etc/netplan`, `/etc/cloudflared`, or environment files, and never print their values.
+- For secret backup, verify, or new-machine restore requests, skip the audit snapshot and run `dr-vault --help` (`~/.local/bin/dr-vault`) for commands, restore order, and boundaries.
 
 ## 1. Collect
 

@@ -1,6 +1,6 @@
 ---
 name: m4-audit
-description: Audit m4, the M4 Max MacBook Pro all work happens on, for CPU, energy, memory, battery, disk, security, and hygiene from measured evidence, explain what Activity Monitor shows, fix verified defects the request authorizes, and report what needs a decision. Use for requests such as "why is Docker using so much energy", "what is eating CPU or memory on my Mac", "is anything draining the battery or taking too much space", or "audit, clean up, or optimize m4".
+description: Audit m4, the M4 Max MacBook Pro all work happens on, for CPU, energy, memory, battery, disk, security, and hygiene from measured evidence, explain what Activity Monitor shows, fix verified defects the request authorizes, and report what needs a decision. Use for requests such as "why is Docker using so much energy", "what is eating CPU or memory on my Mac", "is anything draining the battery or taking too much space", or "audit, clean up, optimize, or back up/restore m4".
 ---
 
 # m4 audit
@@ -14,6 +14,7 @@ Produce an evidence-backed account of what on m4 is broken, at risk, or wasteful
 - `w` has no passwordless sudo. Never prompt for a password: when only root can supply the evidence, give the user the exact command to run as `! sudo …` and say what it will show. Unprivileged, `top`, `ps`, `netstat -anv`, and the diagnostic reports cover every process; `lsof` and `ps eww` cover only `w`'s.
 - Observe without side effects. Never launch an app or run its internal daemons and helpers (its documented CLI, such as `docker`, is fine), never drive apps through `osascript` (it raises privacy prompts), and never query Docker's engine unless `docker desktop status` says `running`: an engine query can wake the VM that Resource Saver shut down.
 - Never print secrets. Process environments hold tokens: read named keys only, never a pattern over a whole environment. Never print the contents of `~/.ssh`, `~/.aws`, `~/.zsh_secrets`, 1Password items, or Docker's proxy settings.
+- For secret backup, verify, or new-machine restore requests, skip the audit snapshot and run `dr-vault --help` (`~/.local/bin/dr-vault`) for commands, restore order, and boundaries.
 
 ## 1. Collect
 

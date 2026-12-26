@@ -8,15 +8,28 @@ if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
 	cat <<'EOF'
 usage: dr-vault <backup|restore|verify> <m4|i9> [--dry-run]
 
-Back up, verify, or restore untracked m4/i9 secrets to/from your personal
-1Password Personal vault (Document items tagged dr-backup,<host>).
+Back up, verify, or restore untracked m4/i9 secrets and local-only configs
+to/from your personal 1Password Personal vault (Document items tagged
+dr-backup,<host>; streamed via stdin, no unencrypted temp files, umask 077).
 
 Environment overrides:
   OP_DR_ACCOUNT   Personal 1Password account UUID (auto-detected my.1password.*)
   OP_DR_VAULT     Destination vault name (default: Personal)
 
-Extra private bundles:
+Extra private bundles (backed up inside <host>-core, restored after core):
   ~/.config/dr-vault/extra.tsv  (TSV: title, host[m4|i9|both], base, rel-paths)
+
+New-machine restore order:
+  1. Clone https://github.com/neuramance/dotfiles.git into $HOME; run macsetup/aptsetup.
+  2. Sign into personal 1Password CLI (op).
+  3. Preview and restore: dr-vault restore <m4|i9> --dry-run && dr-vault restore <m4|i9>
+  4. macOS only: ssh-add --apple-use-keychain ~/.ssh/id_ed25519 (passphrase in Personal).
+  5. Relink ~/.config/mise/config.toml and ~/.config/fastfetch/logo.png; re-auth work-only tokens separately.
+
+Safety rules:
+  - Personal vault only (never Agent-Secrets, never work/corporate 1Password).
+  - gmail-personal is macOS-only (refused on non-Darwin targets).
+  - Never print secret contents; verify via dr-vault verify <host> or --dry-run.
 EOF
 	exit 0
 fi
