@@ -28,6 +28,8 @@
 !.claude/skills/agent-browser/**
 !.claude/skills/compile-swarm-proposal/
 !.claude/skills/compile-swarm-proposal/**
+!.claude/skills/database-architecture-selection/
+!.claude/skills/database-architecture-selection/**
 !.claude/skills/gmail/
 !.claude/skills/gmail/**
 !.claude/skills/i9-audit/
