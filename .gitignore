@@ -95,10 +95,12 @@
 !.local/
 !.local/bin/
 !.local/bin/agent-browser
+!.local/bin/agent-browser-op-fill
 !.local/bin/agy-gemini-proxy.mjs
 !.local/bin/chrome-bridge-receive
 !.local/bin/chrome-devtools
 !.local/bin/gmail
+!.local/bin/op-agent
 !.local/bin/slack
 !.local/bin/wifi-speed
 !.local/bin/open-remote

@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# -lt 3 || $# -gt 4 ]]; then
+    echo "usage: agent-browser-op-fill <session> <selector_or_ref> <op://Agent-Secrets/item/field | item> [otp]" >&2
+    exit 2
+fi
+
+SESSION="$1"
+SELECTOR="$2"
+TARGET="$3"
+KIND="${4:-field}"
+VAULT="${OP_AGENT_VAULT:-Agent-Secrets}"
+
+VALUE=""
+trap 'unset VALUE' EXIT
+
+if [[ "${KIND}" == "otp" ]]; then
+    VALUE="$(op-agent item get "${TARGET}" --vault "${VAULT}" --otp)"
+else
+    PREFIX="op://${VAULT}/"
+    if [[ "${TARGET}" != "${PREFIX}"* ]]; then
+        echo "refusing secret reference outside vault ${VAULT}" >&2
+        exit 1
+    fi
+    VALUE="$(op-agent read --no-newline "${TARGET}")"
+fi
+
+if [[ -z "${VALUE}" ]]; then
+    echo "resolved empty secret from vault ${VAULT}" >&2
+    exit 1
+fi
+
+agent-browser --session "${SESSION}" fill -- "${SELECTOR}" "${VALUE}" >/dev/null
+unset VALUE
+echo "filled ${SELECTOR} in session ${SESSION} from ${VAULT}"

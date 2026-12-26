@@ -1,6 +1,6 @@
 ---
 name: agent-browser
-description: "Drive a fast, sandboxed, headless Chrome on i9 via `agent-browser` (default for web/UI/SVG/React/a11y verification, screenshots, console and network checks) or `chrome-devtools` CLI (for Lighthouse audits, heap snapshots, and DevTools trace insights). Use whenever verifying a local dev server, inspecting a rendered page, taking screenshots, checking console/network errors, or automating headless web checks in either `agy` or Claude Code."
+description: "Execute any browser or web task autonomously via fast, sandboxed headless Chrome on i9 using `agent-browser` (default for all web browsing, reading JS-rendered pages, filling forms, dashboards, scraping, `Agent-Secrets` logins, screenshots, and web/UI/SVG/React/a11y verification) or `chrome-devtools` CLI (Lighthouse, heap snapshots, traces; or last-resort MacBook `chrome-bridge` only when strictly blocked by personal sessions/CAPTCHAs/passkeys). Use whenever any task involves a web page, web app, URL, or browser action instead of asking the user to browse manually."
 ---
 
 # Browser Automation on i9
@@ -9,12 +9,21 @@ Both `agent-browser` (Rust CLI + CDP daemon) and `chrome-devtools` (on-demand De
 and wrapped in `~/.local/bin/` to use i9's system `/usr/bin/google-chrome`, keep temporary profiles on disk
 (`~/.cache/*/tmp`, never `/tmp` RAM), keep Chrome sandboxed (no `--no-sandbox`), and disable telemetry/version checks.
 
+## Strict Execution Order
+
+Complete doable web steps autonomously before ending your turn; never hand the user a manual browser checklist or recommend `/browser` when you can run `agent-browser` (or an API/CLI) yourself.
+
+1. **API / CLI / MCP** — skip the browser if an API, CLI, `curl`, or OAuth MCP does the job.
+2. **Headless `agent-browser` on i9 (default for all browser tasks)** — browsing, reading JS-rendered pages, filling forms, dashboards, scraping, screenshots, verification, and `Agent-Secrets` logins.
+3. **Headless `chrome-devtools` on i9** — Lighthouse audits, heap snapshots, and DevTools traces only.
+4. **MacBook `chrome-bridge` (last resort only)** — ONLY when headless `agent-browser` is genuinely blocked by an existing personal signed-in session not in `Agent-Secrets`, a CAPTCHA/anti-bot/passkey/KYC/consent click, or an explicit user request to watch live.
+
 ## Default: `agent-browser` (fast, token-lean, parallel-safe)
 
-Run `agent-browser skills get core` (or `agent-browser --help`) if you need full syntax. Core loop:
+Run `agent-browser skills get core` (or `agent-browser --help`) if you need full syntax. Always use an isolated deterministic `--session` (never `$$`, which changes on every shell call, and never the shared default unnamed session). For quick text extraction from a JS-rendered page, use `agent-browser --session "$S" read <url>` (then `close` when done). Core interactive loop:
 
 ```sh
-S="check-$$"
+S="$(agent-browser session id --scope worktree --prefix agy)"
 agent-browser --session "$S" batch --bail \
   "open http://127.0.0.1:3073" \
   "snapshot -i -c"
@@ -28,13 +37,19 @@ agent-browser --session "$S" screenshot --annotate /path/to/out.png
 agent-browser --session "$S" close
 ```
 
-- Always close your session (`agent-browser --session "$S" close`) when finished.
+- Use a unique `--prefix <task>` when parallel subagents run in the same worktree, and always close your session (`agent-browser --session "$S" close`) when finished (`~/.local/bin/agent-browser` defaults `AGENT_BROWSER_IDLE_TIMEOUT_MS=600000`, `AGENT_BROWSER_MAX_OUTPUT=50000`, and `AGENT_BROWSER_CONTENT_BOUNDARIES=1`).
 - Prefer `snapshot -i -c` (`@e1` refs) and `diff snapshot` for post-action deltas over full DOM dumps; use `batch --bail`
   to pipeline multiple steps in one shell call (note: `click` rejects unknown flags like `--observe`).
 - For SVG/canvas UI verification, use `screenshot --annotate` (draws numbered hitbox labels) and inspect the PNG with
   `read_file`.
 - Also built in: `vitals`, `a11y`, `react tree|inspect|renders`, `network har start|stop`, `diff screenshot`, and
   `record start|stop` (MP4/WebM).
+- **Scoped Personal 1Password (`Agent-Secrets`) login in headless `agent-browser`:** Before concluding a login requires MacBook Chrome, check `op-agent item list --vault Agent-Secrets`. For dedicated agent/test accounts stored in the user's **personal 1Password account (`my.1password.com` only — never any work/corporate account)** under the read-only `Agent-Secrets` vault (configured via `~/.config/op/service-account.env`, mode `600`, enforced by `op-agent`), keep persistent browser profiles under `~/.cache/agent-browser/profiles/<name>` (`agent-browser --profile ~/.cache/agent-browser/profiles/<name> ...`) and fill credentials/TOTP without exposing secrets to stdout or LLM context:
+  ```sh
+  agent-browser-op-fill "$S" @e1 "op://Agent-Secrets/<item>/username"
+  agent-browser-op-fill "$S" @e2 "op://Agent-Secrets/<item>/password"
+  agent-browser-op-fill "$S" @e3 "<item>" otp
+  ```
 - For long multi-step exploratory browsing or repetitive clicking/scraping, delegate to a `flash` subagent so intermediate snapshots stay out of main context and each step runs in ~1s instead of ~6s.
 
 ## Specialist: `chrome-devtools` CLI (Lighthouse, heap snapshots, trace insights)
@@ -52,9 +67,11 @@ chrome-devtools stop
 
 Always run `chrome-devtools stop` when done.
 
-## MacBook Signed-In Chrome (via `chrome-bridge`)
+## Last Resort Only: MacBook Signed-In Chrome (via `chrome-bridge`)
 
-When a task requires the user's personal signed-in Chrome on their MacBook (e.g., Google Cloud Console, SSO logins, or live visual watching), check that `~/.config/google-chrome/DevToolsActivePort` exists (populated by `~/.local/bin/chrome-bridge-receive` over the `127.0.0.1:9222` bridge from `chrome://inspect/#remote-debugging` on the MacBook), then attach with `chrome-devtools` CLI (fastest for deterministic/scripted steps) or `/browser` in `agy` (best for open-ended visual exploration or video recording):
+Never use MacBook Chrome when an API/CLI or headless `agent-browser` (including persistent `--profile` + `Agent-Secrets`) can complete the task. Use it **only** when genuinely blocked by an existing personal signed-in session not in `Agent-Secrets`, a CAPTCHA/anti-bot/hardware passkey/Touch ID/KYC gate, or an explicit user request to watch live.
+
+When strictly required, check that `~/.config/google-chrome/DevToolsActivePort` exists (populated by `~/.local/bin/chrome-bridge-receive` over the `127.0.0.1:9222` bridge from `chrome://inspect/#remote-debugging` on the MacBook), then attach with `chrome-devtools` CLI (fastest for deterministic/scripted steps) or `/browser` in `agy` (best for open-ended visual exploration or video recording):
 
 ```sh
 export CHROME_DEVTOOLS_SESSION_ID="cafe-0001"
@@ -85,6 +102,8 @@ chrome-devtools stop
 - **Never** run `agent-browser install` or download a browser; `~/.agent-browser/config.json` pins
   `/usr/bin/google-chrome`.
 - **Never** pass `--no-sandbox` or bind any browser/stream port to `0.0.0.0` or the tailnet.
-- **Never** sign into a user's personal accounts in headless Chrome on i9 (use the project's test account only). Use the
-  MacBook `chrome-bridge` workflow above (or `/browser` in `agy`) when personal signed-in sessions are needed.
+- **Never** sign into a user's personal accounts in headless Chrome on i9 (use the project's test account or a dedicated
+  agent-scoped account from the user's personal 1Password `Agent-Secrets` vault via `agent-browser-op-fill`; never access
+  any work/corporate 1Password account). Use the MacBook `chrome-bridge` workflow above (or `/browser` in `agy`) when
+  personal signed-in sessions, CAPTCHAs, or passkeys are needed.
 - **Never** run `agent-browser --auto-connect` against a live user Chrome instance (known upstream bug `#2947`).

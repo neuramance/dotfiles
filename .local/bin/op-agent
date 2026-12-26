@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ENV_FILE="${OP_AGENT_ENV_FILE:-$HOME/.config/op/service-account.env}"
+if [[ ! -f "${ENV_FILE}" ]]; then
+    echo "missing ${ENV_FILE}; create a read-only 1Password Service Account in your personal account (my.1password.com) scoped to Agent-Secrets and write OP_SERVICE_ACCOUNT_TOKEN=... (chmod 600)" >&2
+    exit 1
+fi
+
+MODE="$(stat -c '%a' "${ENV_FILE}")"
+if [[ "${MODE}" != "600" && "${MODE}" != "400" ]]; then
+    echo "refusing to read ${ENV_FILE}: mode is ${MODE}, expected 600" >&2
+    exit 1
+fi
+
+unset OP_ACCOUNT OP_CONNECT_HOST OP_CONNECT_TOKEN OP_BIOMETRIC_UNLOCK_ENABLED
+
+set -a
+source "${ENV_FILE}"
+set +a
+
+if [[ -z "${OP_SERVICE_ACCOUNT_TOKEN:-}" ]]; then
+    echo "OP_SERVICE_ACCOUNT_TOKEN is empty in ${ENV_FILE}" >&2
+    exit 1
+fi
+
+CACHE_DIR="${HOME}/.cache/op-agent"
+CACHE_FILE="${CACHE_DIR}/verified.json"
+TOKEN_HASH="$(printf '%s' "${OP_SERVICE_ACCOUNT_TOKEN}" | sha256sum | awk '{print $1}')"
+EXPECTED_UUID="${OP_AGENT_ACCOUNT_UUID:-}"
+
+validate_account() {
+    local url="$1"
+    local uuid="$2"
+    case "${url}" in
+        https://my.1password.com|https://my.1password.com/*|https://my.1password.ca|https://my.1password.ca/*|https://my.1password.eu|https://my.1password.eu/*)
+            ;;
+        *)
+            echo "refusing non-personal 1Password account domain: ${url} (only personal my.1password.{com,ca,eu} accounts are permitted)" >&2
+            exit 1
+            ;;
+    esac
+    if [[ -n "${EXPECTED_UUID}" && "${uuid}" != "${EXPECTED_UUID}" ]]; then
+        echo "refusing 1Password account UUID mismatch: got ${uuid}, expected ${EXPECTED_UUID}" >&2
+        exit 1
+    fi
+}
+
+VERIFIED=0
+if [[ -f "${CACHE_FILE}" ]]; then
+    CACHED_OUT="$(python3 -c '
+import json, sys
+try:
+    d = json.load(open(sys.argv[1]))
+    if d.get("token_sha256") == sys.argv[2]:
+        print(d.get("url", ""))
+        print(d.get("account_uuid", ""))
+except Exception:
+    pass
+' "${CACHE_FILE}" "${TOKEN_HASH}")"
+    if [[ -n "${CACHED_OUT}" ]]; then
+        C_URL="$(printf '%s\n' "${CACHED_OUT}" | sed -n '1p')"
+        C_UUID="$(printf '%s\n' "${CACHED_OUT}" | sed -n '2p')"
+        if [[ -n "${C_URL}" ]]; then
+            validate_account "${C_URL}" "${C_UUID}"
+            VERIFIED=1
+        fi
+    fi
+fi
+
+if [[ "${VERIFIED}" -eq 0 ]]; then
+    WHOAMI_JSON="$(op whoami --format=json)"
+    PARSED="$(printf '%s' "${WHOAMI_JSON}" | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+url = d.get("url") or d.get("account_url") or ""
+acc = d.get("account") if isinstance(d.get("account"), dict) else {}
+uuid = d.get("account_uuid") or acc.get("uuid") or ""
+print(url)
+print(uuid)
+')"
+    LIVE_URL="$(printf '%s\n' "${PARSED}" | sed -n '1p')"
+    LIVE_UUID="$(printf '%s\n' "${PARSED}" | sed -n '2p')"
+    validate_account "${LIVE_URL}" "${LIVE_UUID}"
+    install -d -m 700 "${CACHE_DIR}"
+    umask 077
+    python3 -c '
+import json, sys
+with open(sys.argv[1], "w") as f:
+    json.dump({"token_sha256": sys.argv[2], "url": sys.argv[3], "account_uuid": sys.argv[4]}, f)
+' "${CACHE_FILE}" "${TOKEN_HASH}" "${LIVE_URL}" "${LIVE_UUID}"
+fi
+
+exec op "$@"

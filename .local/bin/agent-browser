@@ -3,5 +3,8 @@ set -euo pipefail
 mkdir -p "$HOME/.cache/agent-browser/tmp"
 export TMPDIR="$HOME/.cache/agent-browser/tmp"
 export AGENT_BROWSER_NO_VERSION_CHECK=1
+export AGENT_BROWSER_IDLE_TIMEOUT_MS="${AGENT_BROWSER_IDLE_TIMEOUT_MS:-600000}"
+export AGENT_BROWSER_MAX_OUTPUT="${AGENT_BROWSER_MAX_OUTPUT:-50000}"
+export AGENT_BROWSER_CONTENT_BOUNDARIES="${AGENT_BROWSER_CONTENT_BOUNDARIES:-1}"
 unset CI
 exec "$HOME/.local/share/mise/shims/agent-browser" "$@"
