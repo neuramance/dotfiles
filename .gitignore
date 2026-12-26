@@ -2,6 +2,7 @@
 !.agents/
 !.agents/skills/
 !.agents/skills/agent-browser
+!.agents/skills/dr-vault
 !.agents/skills/gmail
 !.agents/skills/i9-audit
 !.agents/skills/m4-audit
@@ -28,11 +29,11 @@
 !.claude/skills/agent-browser/**
 !.claude/skills/compile-swarm-proposal/
 !.claude/skills/compile-swarm-proposal/**
+!.claude/skills/dr-vault/
+!.claude/skills/dr-vault/**
 !.claude/skills/gmail/
 !.claude/skills/gmail/**
 !.claude/skills/i9-audit/
-!.claude/skills/gmail/
-!.claude/skills/gmail/**
 !.claude/skills/i9-audit/**
 !.claude/skills/m4-audit/
 !.claude/skills/m4-audit/**
