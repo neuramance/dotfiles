@@ -13,10 +13,12 @@ and wrapped in `~/.local/bin/` to use i9's system `/usr/bin/google-chrome`, keep
 
 Complete doable web steps autonomously before ending your turn; never hand the user a manual browser checklist or recommend `/browser` when you can run an API/CLI or `agent-browser` yourself.
 
+**Proof-of-Exhaustion Invariant:** Never speculate about CAPTCHA, OAuth, or UI gates or assume the user is away—run Tier 0 → Tier 1 (headless `agent-browser` + `Agent-Secrets`) → Tier 3 (`chrome-bridge` 1-key `force_ask` when live) yourself. "Needs UI/OAuth/click" is forbidden as a stop reason; every claimed human gate must cite the exact probe executed and exact observed terminal blocker.
+
 0. **Zero-Browser API / CLI / MCP / `agent-browser read <url>` (~100–250 ms)** — skip launching Chrome whenever a direct API, CLI (`gh`, `curl`), MCP, or `agent-browser read <url>` does the job.
 1. **Headless `agent-browser` on i9 (~150–350 ms, default for all browser tasks)** — JS-rendered pages, forms, dashboards, scraping, screenshots, verification, and `Agent-Secrets` logins.
 2. **Headless `chrome-devtools` on i9** — Lighthouse audits, heap snapshots, and DevTools traces only.
-3. **MacBook `chrome-bridge` (last resort only, gated by `PreToolUse` `browser-guard`)** — triggers a 1-key `force_ask` confirmation either when the user explicitly requests `/browser` / `chrome-bridge` / MacBook Chrome OR after Tier-1 headless `agent-browser` ran recently (`<= 10 min`) and `~/.config/google-chrome/DevToolsActivePort` is live (cold first-try attaches and absent bridge remain `deny`). Use ONLY when headless `agent-browser` is genuinely blocked by an existing personal signed-in session not in `Agent-Secrets`, a CAPTCHA/anti-bot/passkey/KYC/consent click, or an explicit user request to watch live.
+3. **MacBook `chrome-bridge` (last resort only, gated by `PreToolUse` `browser-guard`)** — triggers a 1-key `force_ask` confirmation either when the user explicitly requests `/browser` / `chrome-bridge` / MacBook Chrome OR after Tier-1 headless `agent-browser` ran recently (`<= 60 min`) and `~/.config/google-chrome/DevToolsActivePort` is live (cold first-try attaches and absent bridge remain `deny`). Use ONLY when headless `agent-browser` is genuinely blocked by an existing personal signed-in session not in `Agent-Secrets`, a CAPTCHA/anti-bot/passkey/KYC/consent click, or an explicit user request to watch live.
 
 ## Tier 0: Zero-Browser Fast Paths (`100–250 ms`, zero Chrome process)
 
@@ -84,7 +86,7 @@ Always run `chrome-devtools stop` when done.
 
 ## Last Resort Only: MacBook Signed-In Chrome (via `chrome-bridge`)
 
-Never use MacBook Chrome when an API/CLI or headless `agent-browser` (including a shared persistent SSO `--profile` + `Agent-Secrets`) can complete the task. `agy`'s `PreToolUse` `browser-guard` hook (`~/.gemini/config/hooks/browser-guard.sh`) denies cold first-try attaches (and any attach when `~/.config/google-chrome/DevToolsActivePort` is absent), and prompts with a 1-key `force_ask` confirmation when the user explicitly requests `/browser` / `chrome-bridge` / MacBook Chrome OR after Tier-1 headless `agent-browser` ran within the last 10 minutes with a live bridge. Use it **only** when genuinely blocked by an existing personal signed-in session not in `Agent-Secrets`, a CAPTCHA/anti-bot/hardware passkey/Touch ID/KYC gate, or an explicit user request to watch live.
+Never use MacBook Chrome when an API/CLI or headless `agent-browser` (including a shared persistent SSO `--profile` + `Agent-Secrets`) can complete the task. `agy`'s `PreToolUse` `browser-guard` hook (`~/.gemini/config/hooks/browser-guard.sh`) denies cold first-try attaches (and any attach when `~/.config/google-chrome/DevToolsActivePort` is absent), and prompts with a 1-key `force_ask` confirmation when the user explicitly requests `/browser` / `chrome-bridge` / MacBook Chrome OR after Tier-1 headless `agent-browser` ran within the last 60 minutes with a live bridge. Use it **only** when genuinely blocked by an existing personal signed-in session not in `Agent-Secrets`, a CAPTCHA/anti-bot/hardware passkey/Touch ID/KYC gate, or an explicit user request to watch live.
 
 When strictly required, check that `~/.config/google-chrome/DevToolsActivePort` exists (populated by `~/.local/bin/chrome-bridge-receive` over the `127.0.0.1:9222` bridge from `chrome://inspect/#remote-debugging` on the MacBook), then attach with `chrome-devtools` CLI (fastest for deterministic/scripted steps) or `/browser` in `agy` (best for open-ended visual exploration or video recording):
 

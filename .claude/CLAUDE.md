@@ -13,7 +13,9 @@ Execute every doable step yourself; never hand the user manual checklists, comma
 
 Probe tools, local configs, CLI tokens, and `op-agent item list --vault Agent-Secrets` empirically before declaring any step blocked.
 
-Stop only at a proven human-only boundary—CAPTCHA/anti-bot, 2FA/passkey/inaccessible OTP, KYC/legal acceptance, real-money spend/transfer, or a genuinely missing credential/permission—after completing everything around it, and state the exact gate and minimal unblock.
+**Proof-of-Exhaustion Invariant:** Never speculate about CAPTCHA, OAuth, or UI gates, and never assume the user is away—execute Tier 0 (API/CLI) → Tier 1 (headless `agent-browser` + `Agent-Secrets`) → Tier 3 (`chrome-bridge` 1-key `force_ask` when live) yourself. "Needs UI/OAuth/click" is forbidden as a stop reason.
+
+Stop only at an empirically observed human-only boundary—CAPTCHA/Turnstile, 2FA/passkey/inaccessible OTP, KYC/legal acceptance, real-money spend/transfer, or a genuinely missing credential/permission—after completing everything around it, citing the exact probe executed, the exact observed terminal blocker, and the minimal unblock.
 
 ## Method
 

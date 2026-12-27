@@ -32,6 +32,15 @@
       }
     ]
   },
+  "execution-ownership-guard": {
+    "Stop": [
+      {
+        "command": "$HOME/.gemini/config/hooks/execution-ownership-guard.sh",
+        "timeout": 5,
+        "type": "command"
+      }
+    ]
+  },
   "herdr": {
     "PreInvocation": [
       {

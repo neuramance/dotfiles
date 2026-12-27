@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 mode="${1:-}"
-redirect="Blocked MacBook Chrome tunnel (last-resort only). Use faster i9 tiers first: (0) API/CLI/gh/curl or \`agent-browser read <url>\` (~180ms, zero browser), (1) headless \`agent-browser\` on i9 with \`batch --bail\`, \`snapshot -i -c\`, \`diff snapshot\`, \`webmcp\`, \`flow\` (~150-350ms; delegate >2 steps to a \`flash\` subagent), (2) headless \`chrome-devtools\` on i9 for Lighthouse/traces. Only escalate to MacBook Chrome after Tier 1 is blocked by a personal session not in Agent-Secrets, CAPTCHA, passkey, or KYC."
+redirect="Blocked cold MacBook Chrome attach. Run a 1s Tier-1 headless \`agent-browser\` probe on i9 first (or Tier 0 API/CLI/\`agent-browser read\`, Tier 2 headless \`chrome-devtools\`); if Tier 1 is blocked and chrome-bridge is live, the next \`chrome-bridge\` call prompts a 1-key \`force_ask\` confirmation — never hand the task to the user."
 absent="Blocked MacBook Chrome bridge: ~/.config/google-chrome/DevToolsActivePort is absent (chrome-bridge is not connected). Reconnect chrome-bridge on MacBook or continue with headless agent-browser on i9."
 
 check_bridge_state() {
@@ -13,7 +13,7 @@ check_bridge_state() {
     mtime=$(stat -c %Y "$stamp" 2>/dev/null || stat -f %m "$stamp" 2>/dev/null || printf 0)
     now=$(date +%s)
     age=$((now - mtime))
-    if [ "$age" -ge 0 ] && [ "$age" -le 600 ]; then
+    if [ "$age" -ge 0 ] && [ "$age" -le 3600 ]; then
       recent_headless=1
     fi
   fi
