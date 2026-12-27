@@ -15,6 +15,8 @@ Complete doable web steps autonomously before ending your turn; never hand the u
 
 **Proof-of-Exhaustion Invariant:** Never speculate about CAPTCHA, OAuth, or UI gates or assume the user is away—run Tier 0 → Tier 1 (headless `agent-browser` + `Agent-Secrets`) → Tier 3 (`chrome-bridge` 1-key `force_ask` when live) yourself. "Needs UI/OAuth/click" is forbidden as a stop reason; every claimed human gate must cite the exact probe executed and exact observed terminal blocker.
 
+**Upgrade-Once & Human-Gate Invariants:** Never touch MacBook Chrome (`chrome-bridge`) twice for the same dev, SaaS, or competition platform—after a one-time non-financial login/unlock, immediately mint and save a minimally scoped API/CLI token (`0600` under `~/.config/neuramance/` or `Agent-Secrets`) or persist an i9 `agent-browser --profile` so future work stays Tier 0/1. When stopping at a genuine human-only gate, lead at the very top with `## Need from you` (`<= 1` short line per item: `<tab or bare URL> -> <2-5 word action>`, never attach trailing punctuation `:`, `.`, `,`, `)` to a clickable URL) and cap background status to `<= 5` terse bullets.
+
 0. **Zero-Browser API / CLI / MCP / `agent-browser read <url>` (~100–250 ms)** — skip launching Chrome whenever a direct API, CLI (`gh`, `curl`), MCP, or `agent-browser read <url>` does the job.
 1. **Headless `agent-browser` on i9 (~150–350 ms, default for all browser tasks)** — JS-rendered pages, forms, dashboards, scraping, screenshots, verification, and `Agent-Secrets` logins.
 2. **Headless `chrome-devtools` on i9** — Lighthouse audits, heap snapshots, and DevTools traces only.
@@ -108,7 +110,7 @@ chrome-devtools close_page <pageId>
 chrome-devtools stop
 ```
 
-- **Session ID & cleanup:** `--sessionId` (or `CHROME_DEVTOOLS_SESSION_ID`) must contain hex digits and dashes only. Always start with `--autoConnect --idleTimeout 15m --redactNetworkHeaders --backgroundNewPages`, and run `chrome-devtools stop` when the overall task finishes (disconnects cleanly without closing Chrome).
+- **Session ID, tab hygiene & cleanup:** `--sessionId` (or `CHROME_DEVTOOLS_SESSION_ID`) must contain hex digits and dashes only. Always start with `--autoConnect --idleTimeout 15m --redactNetworkHeaders --backgroundNewPages`. Before `chrome-devtools stop`, close every temporary tab opened during the pass (`close_page`) and leave only the 1 tab needing human action focused (`select_page <pageId> --bringToFront`), then run `chrome-devtools stop` (disconnects cleanly without closing Chrome).
 - **Keep one session warm across turns:** each fresh `start --autoConnect` triggers a macOS Chrome **Allow** prompt. Keep the same `CHROME_DEVTOOLS_SESSION_ID` alive across follow-up turns instead of calling `start`/`stop` per turn.
 - **Chain actions in one shell call:** run multiple `chrome-devtools` commands in a single shell invocation and use `evaluate_script --pageId <pageId>` to batch DOM reads/writes instead of burning an LLM turn per click.
 - **Focusing new tabs:** do not pass `--background=false` to `new_page` when the daemon was started with `--backgroundNewPages`; call `select_page <pageId> --bringToFront` instead.

@@ -15,7 +15,9 @@ Probe tools, local configs, CLI tokens, and `op-agent item list --vault Agent-Se
 
 **Proof-of-Exhaustion Invariant:** Never speculate about CAPTCHA, OAuth, or UI gates, and never assume the user is away—execute Tier 0 (API/CLI) → Tier 1 (headless `agent-browser` + `Agent-Secrets`) → Tier 3 (`chrome-bridge` 1-key `force_ask` when live) yourself. "Needs UI/OAuth/click" is forbidden as a stop reason.
 
-Stop only at an empirically observed human-only boundary—CAPTCHA/Turnstile, 2FA/passkey/inaccessible OTP, KYC/legal acceptance, real-money spend/transfer, or a genuinely missing credential/permission—after completing everything around it, citing the exact probe executed, the exact observed terminal blocker, and the minimal unblock.
+**Upgrade-Once Invariant:** Never touch MacBook Chrome (`chrome-bridge`) twice for the same dev, SaaS, or competition platform. Whenever a one-time browser login or unlock succeeds on a non-financial platform, immediately mint and save a minimally scoped API/CLI token (`0600` under `~/.config/neuramance/` or `Agent-Secrets`) or persist an i9 `agent-browser --profile` so all future operations stay Tier 0 (API/CLI) or Tier 1 (headless i9). Before `chrome-devtools stop`, close every temporary tab opened during the pass and leave only the 1 tab needing human action focused (`select_page --bringToFront`).
+
+**Human-Gate Output Contract:** Stop only at an empirically observed human-only boundary—CAPTCHA/Turnstile, 2FA/passkey/inaccessible OTP, KYC/legal acceptance, real-money spend/transfer, or a genuinely missing credential/permission—after completing everything around it. Lead at the very top with `## Need from you` containing `<= 1` short line per item (`<tab or bare URL> -> <2-5 word action>`), never attach trailing punctuation (`:`, `.`, `,`, `)`) to a clickable URL, and cap background status (citing the exact probe and observed terminal blocker) to `<= 5` terse bullets with no SHA-256 hashes, test timings, or internal swarm chatter.
 
 ## Method
 
