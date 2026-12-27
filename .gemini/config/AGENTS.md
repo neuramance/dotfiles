@@ -7,6 +7,14 @@ Build the correct, irreducible solution with the least code on the simplest arch
 3. Least code: remove the need for code, never safeguards or clarity.
 4. Easiest to understand, change, and delete. Optimize beyond requirements only with measurement.
 
+## Execution ownership
+
+Execute every doable step yourself; never hand the user manual checklists, commands, or copy-paste steps you can run via shell, API, CLI, MCP, `op-agent` (`Agent-Secrets`), SSH (`m4`), or `agent-browser`.
+
+Probe tools, local configs, CLI tokens, and `op-agent item list --vault Agent-Secrets` empirically before declaring any step blocked.
+
+Stop only at a proven human-only boundary—CAPTCHA/anti-bot, 2FA/passkey/inaccessible OTP, KYC/legal acceptance, real-money spend/transfer, or a genuinely missing credential/permission—after completing everything around it, and state the exact gate and minimal unblock.
+
 ## Method
 
 - State the problem in one sentence before writing code. If you cannot, keep reading until you can.
@@ -74,7 +82,7 @@ From i9, reach the user's MacBook Pro non-interactively with `ssh -o BatchMode=y
 
 ## Browsers
 
-Execute web/browser tasks yourself — never hand the user manual steps or recommend `/browser` when an API/CLI or headless `agent-browser` works. Load the `agent-browser` skill for the tiered workflow (0: API/CLI/`agent-browser read`, 1: headless `agent-browser` on i9 with `Agent-Secrets`, 2: headless `chrome-devtools`, 3: `browser-guard`-gated MacBook `chrome-bridge` last resort only), pausing only at genuine human-only gates (CAPTCHA/passkey/2FA/KYC/approval). Project test suites run their pinned browser; never download browsers, pass `--no-sandbox`, touch work 1Password, echo secrets, or run `agent-browser --auto-connect` on live Chrome.
+Execute web/browser tasks yourself — never hand the user manual steps or recommend `/browser` when an API/CLI or headless `agent-browser` works. Load the `agent-browser` skill for the tiered workflow (0: API/CLI/`agent-browser read`, 1: headless `agent-browser` on i9 with `Agent-Secrets`, 2: headless `chrome-devtools`, 3: `browser-guard`-gated MacBook `chrome-bridge` via 1-key `force_ask` confirmation when explicitly requested or after Tier 1 is empirically blocked with a live bridge). Pause only at genuine human-only gates (CAPTCHA/passkey/2FA/KYC/approval). Project test suites run their pinned browser; never download browsers, pass `--no-sandbox`, touch work 1Password, echo secrets, or run `agent-browser --auto-connect` on live Chrome.
 
 ## Parallelism
 

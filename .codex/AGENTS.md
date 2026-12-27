@@ -7,6 +7,14 @@ Build the correct, irreducible solution with the least code on the simplest arch
 3. Least code: remove the need for code, never safeguards or clarity.
 4. Easiest to understand, change, and delete. Optimize beyond requirements only with measurement.
 
+## Execution ownership
+
+Execute every doable step yourself; never hand the user manual checklists, commands, or copy-paste steps you can run via shell, API, CLI, MCP, `op-agent` (`Agent-Secrets`), SSH (`m4`), or `agent-browser`.
+
+Probe tools, local configs, CLI tokens, and `op-agent item list --vault Agent-Secrets` empirically before declaring any step blocked.
+
+Stop only at a proven human-only boundary—CAPTCHA/anti-bot, 2FA/passkey/inaccessible OTP, KYC/legal acceptance, real-money spend/transfer, or a genuinely missing credential/permission—after completing everything around it, and state the exact gate and minimal unblock.
+
 ## Method
 
 - State the problem in one sentence before writing code. If you cannot, keep reading until you can.
