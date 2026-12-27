@@ -41,6 +41,15 @@
       }
     ]
   },
+  "money-kpi-board-sync": {
+    "Stop": [
+      {
+        "command": "sh -c 'if [ -x \"$HOME/.local/share/money-kpi/ingest_swarm_boards.py\" ]; then \"$HOME/.local/share/money-kpi/ingest_swarm_boards.py\" --auto >/dev/null 2>&1 || true; fi'",
+        "timeout": 5,
+        "type": "command"
+      }
+    ]
+  },
   "notification-sound": {
     "PreToolUse": [
       {
