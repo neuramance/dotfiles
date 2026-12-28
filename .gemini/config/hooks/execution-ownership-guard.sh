@@ -64,12 +64,12 @@ decision=$(tail -n 200 "$transcript_path" 2>/dev/null | jq -Rsc '
     elif ($needs_web and ($ran_browser | not)) then
       {
         decision: "continue",
-        reason: "Execution-ownership guard: your response delegates a web/UI step or claims a human gate without running Tier-1 headless agent-browser or chrome-devtools in this turn. Execute the task yourself (Tier 0 API/CLI -> Tier 1 headless agent-browser with Agent-Secrets -> Tier 3 chrome-bridge 1-key force_ask if live) and stop only after empirically observing a concrete terminal blocker (CAPTCHA/Turnstile/2FA/passkey/OTP/KYC/payment/legal terms/401/403)."
+        reason: "Execution-ownership guard: your response delegates a web/UI step or claims a human gate without running Tier-1 headless agent-browser or chrome-devtools in this turn. Execute the task yourself (Tier 0 API/CLI -> Tier 1 clean-UA persistent i9 agent-browser with Agent-Secrets) and stop only after empirically observing a concrete terminal blocker (CAPTCHA/Turnstile/2FA/passkey/OTP/KYC/payment/legal terms/401/403)."
       }
     else
       {
         decision: "continue",
-        reason: "Execution-ownership guard: your response delegates manual steps or claims a human gate without empirical proof of exhaustion in this turn\u0027s tool outputs. Execute every doable step yourself (Tier 0 API/CLI/MCP/op-agent/SSH -> Tier 1 agent-browser -> Tier 3 chrome-bridge force_ask) and stop only after empirically observing a concrete terminal blocker (CAPTCHA/Turnstile/2FA/passkey/OTP/KYC/payment/legal terms/401/403/ENEEDAUTH/DevToolsActivePort is absent)."
+        reason: "Execution-ownership guard: your response delegates manual steps or claims a human gate without empirical proof of exhaustion in this turn\u0027s tool outputs. Execute every doable step yourself (Tier 0 API/CLI/MCP/op-agent/SSH -> Tier 1 clean-UA i9 agent-browser) and stop only after empirically observing a concrete terminal blocker (CAPTCHA/Turnstile/2FA/passkey/OTP/KYC/payment/legal terms/401/403/ENEEDAUTH)."
       }
     end
   end

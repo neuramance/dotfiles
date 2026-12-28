@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 mode="${1:-}"
-redirect="Blocked cold MacBook Chrome attach. Run a 1s Tier-1 headless \`agent-browser\` probe on i9 first (or Tier 0 API/CLI/\`agent-browser read\`, Tier 2 headless \`chrome-devtools\`); if Tier 1 is blocked and chrome-bridge is live, the next \`chrome-bridge\` call prompts a 1-key \`force_ask\` confirmation — never hand the task to the user."
+redirect="Blocked MacBook Chrome attach (i9-only policy). Use Tier 0 API/CLI/saved tokens or Tier 1 clean-UA persistent headless \`agent-browser\` on i9 (\`~/.local/share/agent-browser/profiles/neuramance-google\` + \`Agent-Secrets\`). Only attach to MacBook Chrome when the user explicitly asks for \`/browser\` or \`chrome-bridge\`."
 absent="Blocked MacBook Chrome bridge: ~/.config/google-chrome/DevToolsActivePort is absent (chrome-bridge is not connected). Reconnect chrome-bridge on MacBook or continue with headless agent-browser on i9."
 
 check_bridge_state() {
@@ -28,10 +28,6 @@ if [ "$mode" = "browser" ]; then
   check_bridge_state
   if [ "$explicit" = "1" ]; then
     emit_decision "force_ask" "Confirm explicit request to attach to MacBook Google Chrome tunnel."
-  elif [ "$recent_headless" -eq 1 ] && [ "$bridge_live" -eq 1 ]; then
-    emit_decision "force_ask" "Tier-1 headless agent-browser ran recently and chrome-bridge is live; confirm escalating to MacBook Google Chrome tunnel."
-  elif [ "$recent_headless" -eq 1 ]; then
-    emit_decision "deny" "$absent"
   else
     emit_decision "deny" "$redirect"
   fi
@@ -72,14 +68,12 @@ case "$out" in
   BRIDGE:1|BRIDGE:0)
     explicit="${out#BRIDGE:}"
     check_bridge_state
-    if [ "$explicit" = "0" ] && [ "$recent_headless" -eq 0 ]; then
+    if [ "$explicit" = "0" ]; then
       emit_decision "deny" "$redirect"
     elif [ "$bridge_live" -eq 0 ]; then
       emit_decision "deny" "$absent"
-    elif [ "$explicit" = "1" ]; then
-      emit_decision "force_ask" "Confirm explicit request to attach to MacBook Google Chrome over chrome-bridge (127.0.0.1:9222)."
     else
-      emit_decision "force_ask" "Tier-1 headless agent-browser ran recently and chrome-bridge is live; confirm escalating to MacBook Google Chrome over chrome-bridge (127.0.0.1:9222)."
+      emit_decision "force_ask" "Confirm explicit request to attach to MacBook Google Chrome over chrome-bridge (127.0.0.1:9222)."
     fi
     ;;
   *)

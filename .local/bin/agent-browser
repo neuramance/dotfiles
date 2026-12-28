@@ -6,6 +6,18 @@ export AGENT_BROWSER_NO_VERSION_CHECK=1
 export AGENT_BROWSER_IDLE_TIMEOUT_MS="${AGENT_BROWSER_IDLE_TIMEOUT_MS:-600000}"
 export AGENT_BROWSER_MAX_OUTPUT="${AGENT_BROWSER_MAX_OUTPUT:-50000}"
 export AGENT_BROWSER_CONTENT_BOUNDARIES="${AGENT_BROWSER_CONTENT_BOUNDARIES:-1}"
+if [ -z "${AGENT_BROWSER_USER_AGENT:-}" ]; then
+  if [ "$(uname -s)" = Darwin ]; then
+    chrome_bin="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+    ua_os="Macintosh; Intel Mac OS X 10_15_7"
+  else
+    chrome_bin="/usr/bin/google-chrome"
+    ua_os="X11; Linux x86_64"
+  fi
+  chrome_ver=$("$chrome_bin" --version 2>/dev/null | awk '{print $NF}' || true)
+  [ -n "$chrome_ver" ] || chrome_ver="136"
+  export AGENT_BROWSER_USER_AGENT="Mozilla/5.0 (${ua_os}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chrome_ver} Safari/537.36"
+fi
 unset CI
 cmd=""
 skip_next=0
