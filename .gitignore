@@ -4,6 +4,7 @@
 !.agents/skills/agent-browser
 !.agents/skills/gmail
 !.agents/skills/i9-audit
+!.agents/skills/idris-llvm
 !.agents/skills/m4-audit
 !.agents/skills/repo-metrics
 !.agents/skills/slack
@@ -34,6 +35,8 @@
 !.claude/skills/gmail/**
 !.claude/skills/i9-audit/
 !.claude/skills/i9-audit/**
+!.claude/skills/idris-llvm/
+!.claude/skills/idris-llvm/**
 !.claude/skills/m4-audit/
 !.claude/skills/m4-audit/**
 !.claude/skills/ntn/
@@ -54,6 +57,7 @@
 !.gemini/config/GEMINI.md
 !.gemini/config/hooks/
 !.gemini/config/hooks/browser-guard.sh
+!.gemini/config/hooks/execution-ownership-guard.sh
 !.gemini/config/hooks/herdr-agent-state.sh
 !.gemini/config/hooks.json
 !.gemini/config/mcp_config.json
@@ -110,6 +114,9 @@
 !.local/bin/open-remote
 !.local/bin/turbo-gate
 !.local/bin/herdr-fork-install
+!.local/bin/idris-llvm
+!.local/bin/rust2idris
+!.local/bin/service-guard
 !.local/bin/worktree-prune
 !.local/share/
 !.local/share/gmail-cli/
@@ -118,6 +125,7 @@
 !.local/share/slack-cli/slack.ts
 !Library/
 !Library/LaunchAgents/
+!Library/LaunchAgents/io.github.neuramance.agy-gemini-proxy.plist
 !Library/LaunchAgents/io.github.neuramance.i9-tunnel.plist
 !Library/LaunchAgents/io.github.neuramance.agent-sounds.plist
 !Library/LaunchAgents/io.github.neuramance.agent-sounds-tunnel.plist

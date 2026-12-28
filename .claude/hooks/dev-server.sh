@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-shopt -s extglob
 
 ensure_only=0
 agy_hook=""
@@ -48,7 +47,7 @@ if systemctl --user is-active --quiet "$unit"; then
 else
   if (( owner == 0 )); then
     owner=$PPID
-    while ((owner > 1)) && [[ -r /proc/$owner/comm && $(</proc/"$owner"/comm) != @(claude|agy) ]]; do
+    while ((owner > 1)) && [[ -r /proc/$owner/comm && ! $(</proc/"$owner"/comm) =~ ^(claude|agy)$ ]]; do
       owner=$(($(ps -o ppid= -p "$owner" 2>/dev/null || echo 0)))
     done
     if ((owner <= 1)); then
