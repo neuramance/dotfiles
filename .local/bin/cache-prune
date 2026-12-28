@@ -70,36 +70,41 @@ def is_cache_dir_name(name):
     )
 
 
+SKIP_DESCEND = {
+    ".git",
+    "node_modules",
+    ".venv",
+    ".venv-gpu",
+    "vendor",
+    "src",
+    "tests",
+    "crates",
+    "repo",
+}
+
+
 def discover_candidates():
     found = []
     if os.path.isdir(MONEY_SPRINT_ROOT):
-        for d1 in sorted(os.listdir(MONEY_SPRINT_ROOT)):
-            p1 = os.path.join(MONEY_SPRINT_ROOT, d1)
-            if not os.path.isdir(p1):
-                continue
-            if is_cache_dir_name(d1):
-                found.append((p1, MONEY_SPRINT_ROOT))
+        stack = [(MONEY_SPRINT_ROOT, 0)]
+        while stack:
+            cur_dir, depth = stack.pop()
+            if depth >= 4:
                 continue
             try:
-                entries2 = os.listdir(p1)
+                entries = sorted(os.listdir(cur_dir))
             except OSError:
                 continue
-            for d2 in entries2:
-                p2 = os.path.join(p1, d2)
-                if not os.path.isdir(p2):
+            for name in entries:
+                full = os.path.join(cur_dir, name)
+                if not os.path.isdir(full) or os.path.islink(full):
                     continue
-                if is_cache_dir_name(d2):
-                    found.append((p2, p1))
+                if is_cache_dir_name(name):
+                    found.append((full, cur_dir))
                     continue
-                try:
-                    entries3 = os.listdir(p2)
-                except OSError:
+                if name in SKIP_DESCEND or name.startswith("report") or name.startswith("wt-"):
                     continue
-                for d3 in entries3:
-                    if is_cache_dir_name(d3):
-                        p3 = os.path.join(p2, d3)
-                        if os.path.isdir(p3):
-                            found.append((p3, p2))
+                stack.append((full, depth + 1))
     if os.path.isdir(USER_CACHE_ROOT):
         for name in sorted(os.listdir(USER_CACHE_ROOT)):
             if name.startswith("go-") and name != "go-build":
