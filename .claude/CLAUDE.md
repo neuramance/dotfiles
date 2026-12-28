@@ -113,9 +113,9 @@ A project's existing browser suite or script runs the browser that project pins.
 
 The Slack plugin is off by default, so its tools (`slack_*`) and skills exist only in a session started with `--slack`, an option of `ccd` and `cdw`. When the work needs Slack and they are absent, ask the user to exit and resume this conversation with `ccd --resume --slack` instead of working around it.
 
-## Formal kernels (`idris-llvm`)
+## Formal kernels (`idris-llvm` first, Rust only when necessary)
 
-Default to `idris-llvm` (`~/.local/bin/idris-llvm`; load the `idris-llvm` skill) for high-stakes `%default total` verification, compliance, accounting, and risk-gate kernels compiled to freestanding zero-import Wasm64 libraries or `libc`-only native binaries. Keep hot systems engines, HTTP servers, and ML loops in Rust/C/Python.
+Default to `%default total` QTT `0`-erased `idris-llvm` (`~/.local/bin/idris-llvm`; load the `idris-llvm` skill) for ALL pure domain, verification, compliance, accounting, billing/entitlement, scoring, policy, and risk-gate logic — compiled to freestanding `0`-import Wasm64 (`~1–2 µs/call`) and persistent `--stdin-loop` `libc`-only native workers (`~6–15 µs/call`, `--checked` Perceus verified). Use `#![forbid(unsafe_code)]` Rust ONLY where OS/network/HTTP/DB/SIMD/multi-core I/O is required (thin hosts around `idris-llvm` kernels, fast CLIs, hot numerical engines); use Python only for external GPU/ML/SDK ecosystems.
 
 ## Quality gates are one-way
 

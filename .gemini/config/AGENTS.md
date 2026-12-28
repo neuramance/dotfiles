@@ -109,9 +109,9 @@ Execute web/browser tasks on `i9` yourself — never hand the user manual steps 
 - Keep parallel edits on disjoint files in `workspace: "inherit"`, or use `workspace: "branch"` (in Git repos, integrating changes before cleanup) only when writers would collide on overlapping files, Git state, or build outputs.
 - Reserve `run_workflow` for large, uniform fan-outs (roughly 8+ dynamically discovered items) where a Python loop beats ad-hoc subagent calls.
 
-## Formal kernels (`idris-llvm`)
+## Formal kernels (`idris-llvm` first, Rust only when necessary)
 
-Default to `idris-llvm` (`~/.local/bin/idris-llvm`; load the `idris-llvm` skill) for high-stakes `%default total` verification, compliance, accounting, and risk-gate kernels compiled to freestanding zero-import Wasm64 libraries or `libc`-only native binaries. Keep hot systems engines, HTTP servers, and ML loops in Rust/C/Python.
+Default to `%default total` QTT `0`-erased `idris-llvm` (`~/.local/bin/idris-llvm`; load the `idris-llvm` skill) for ALL pure domain, verification, compliance, accounting, billing/entitlement, scoring, policy, and risk-gate logic — compiled to freestanding `0`-import Wasm64 (`~1–2 µs/call`) and persistent `--stdin-loop` `libc`-only native workers (`~6–15 µs/call`, `--checked` Perceus verified). Use `#![forbid(unsafe_code)]` Rust ONLY where OS/network/HTTP/DB/SIMD/multi-core I/O is required (thin hosts around `idris-llvm` kernels, fast CLIs, hot numerical engines); use Python only for external GPU/ML/SDK ecosystems.
 
 ## Quality gates are one-way
 

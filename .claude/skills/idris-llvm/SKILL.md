@@ -5,13 +5,13 @@ description: Compile %default total Idris 2 dependent-type verification, complia
 
 # `idris-llvm` Formal Verification Kernels
 
-## Default Boundary (YES vs. NO)
+## Default Boundary (Idris-First, Rust-Only-When-Necessary)
 
-- **Default YES:** High-stakes decision and verification kernels where illegal verdicts must be unrepresentable — accounting equations, exact-cent claims, sanctions/exclusion clearance, paper-only defined-risk gates, and air-gapped client-verifiable compliance receipts.
-  - Compiles `%default total`, QTT `0`-erased proofs (zero runtime cost, zero `believe_me`/`assert_total`/`unsafePerformIO`, arbitrary-precision GMP `Integer`, Perceus RC, no GC, statically bounded stack) to:
-    1. **Freestanding zero-import `wasm64-unknown-unknown` libraries** (`~23 KiB`, `WebAssembly.Module.imports(mod).length === 0`, `~1.2 µs/call`, `0` memory growth across `100k` calls, `idris2ts` IDRC contract).
-    2. **`libc`-only native x86-64 PIE binaries** (`~456 KiB`, `~0.7 ms` cold exec, exact GMP precision beyond IEEE `f64` `2^53`).
-- **Hard NO:** Do not rewrite hot Rust systems (`quant-swing` backtest engine), HTTP/MCP orchestration servers, or Python/PyTorch/C23 ML training loops (`~0.7–1.5 s` single-file compile, `no_std`-only `rust2idris`, no consumer Blackwell `sm_120` PTX, open compiler `TODO #4`).
+- **Default YES (`idris-llvm` FIRST for all pure logic):** Every pure decision, verification, accounting, billing/entitlement, risk-gate, compliance, scoring, policy, and state-machine kernel where illegal states must be unrepresentable — compiled `%default total` with QTT `0`-erased proofs (zero runtime cost, zero `believe_me`/`assert_total`/`unsafePerformIO`/`assert_smaller`/`assert_unreachable`/`partial`, arbitrary-precision GMP `Integer`, Perceus RC, no GC, statically bounded stack) to:
+  1. **Freestanding zero-import `wasm64-unknown-unknown` libraries** (`~7–34 KiB`, `WebAssembly.Module.imports(mod).length === 0`, `~0.8–2.4 µs/call`, `0` memory growth across `100k` calls, `idris2ts` IDRC contract).
+  2. **Persistent `--stdin-loop` `libc`-only native x86-64 PIE workers** (`repeatPow2 30 stepStdin` + `fflush stdout`, `~430–625 KiB`, **`~5.5–18 µs/call`**, `60k–150k calls/s`, `--checked` Perceus UAF/leak verified).
+- **Use `#![forbid(unsafe_code)]` Rust ONLY when OS/I-O/SIMD requires it:** Sockets/TLS/HTTP servers, PostgreSQL/SQLite/disk I/O, SIMD/multi-core quantitative backtesting (`quant-swing`), and thin high-speed CLI/service hosts wrapping `idris-llvm` kernels (preferred over cold-start Python).
+- **Python ONLY for external GPU/ML/SDK ecosystems:** PyTorch/RTX 5080 training loops, Apify SDK, and existing web wrappers (whose pure billing/compliance/scoring kernels still run in `idris-llvm`).
 
 ## Commands (`~/.local/bin/idris-llvm`)
 
@@ -20,6 +20,7 @@ description: Compile %default total Idris 2 dependent-type verification, complia
 ```sh
 idris-llvm --total --library --target=wasm64-unknown-unknown --source-dir <dir> <dir>/Kernel.idr -o <dir>/kernel.wasm
 idris-llvm --total --source-dir <dir> <dir>/Main.idr -o <dir>/kernel-native
+idris-llvm --total --checked --source-dir <dir> <dir>/Main.idr -o <dir>/kernel-checked
 idris-llvm --total --check --source-dir <dir> <dir>/Core.idr
 ```
 

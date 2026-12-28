@@ -97,9 +97,9 @@ On i9, bind a dev server to `127.0.0.1` on a port from 3000 to 3099 and give the
 
 From i9, reach the user's MacBook Pro non-interactively with `ssh -o BatchMode=yes m4 '<cmd>'` (Tailscale) or `m4eth` (direct Ethernet cable). `w` has no passwordless `sudo` on m4 (give the user the exact `! sudo …` command instead), remote commands run under `sshd-session`'s TCC context (no Full Disk Access by default), and m4 sleeps on battery (`womp=0`). Do not disturb active GUI apps or sessions; follow `m4-audit` rules when inspecting or modifying m4.
 
-## Formal kernels (`idris-llvm`)
+## Formal kernels (`idris-llvm` first, Rust only when necessary)
 
-Default to `idris-llvm` (`~/.local/bin/idris-llvm`; load the `idris-llvm` skill) for high-stakes `%default total` verification, compliance, accounting, and risk-gate kernels compiled to freestanding zero-import Wasm64 libraries or `libc`-only native binaries. Keep hot systems engines, HTTP servers, and ML loops in Rust/C/Python.
+Default to `%default total` QTT `0`-erased `idris-llvm` (`~/.local/bin/idris-llvm`; load the `idris-llvm` skill) for ALL pure domain, verification, compliance, accounting, billing/entitlement, scoring, policy, and risk-gate logic — compiled to freestanding `0`-import Wasm64 (`~1–2 µs/call`) and persistent `--stdin-loop` `libc`-only native workers (`~6–15 µs/call`, `--checked` Perceus verified). Use `#![forbid(unsafe_code)]` Rust ONLY where OS/network/HTTP/DB/SIMD/multi-core I/O is required (thin hosts around `idris-llvm` kernels, fast CLIs, hot numerical engines); use Python only for external GPU/ML/SDK ecosystems.
 
 ## Quality gates are one-way
 
