@@ -34,6 +34,7 @@ Before starting any browser session, check whether a direct HTTP/CLI call solves
   agent-browser read https://docs.example.com/guide --llms index
   ```
 - **Direct APIs & CLIs:** use `gh api` / `gh pr` / `gh issue` for GitHub, `curl -fsSL --max-time 15` for JSON APIs (Reddit `.json`, HN Algolia `hn.algolia.com/api/v1/`, Wikipedia REST, PyPI/npm/crates.io JSON, SEC EDGAR, arXiv, SAM.gov), and installed OAuth CLIs/MCPs instead of scraping web UIs.
+- **Local Tier-0 Token Paths (check before any browser):** `gh`, `prime` (`~/.prime/config.json`), `kaggle`, `apify`, `crunch`, `~/.config/neuramance/*.env` (e.g. `zindi.env`), `op-agent` (`Agent-Secrets`), and canonical persistent i9 headless profiles (`~/.cache/agent-browser/profiles/neuramance-google`, `~/.cache/agent-browser/profiles/whop`).
 - **Repeated web workflows (HTTP-first `flow`s):** record once with `--capture flow` + `agent-browser flow save <name> --param key=<val>`, then replay with `agent-browser flow run <name> --param key=<val>` (runs over direct HTTP first, falling back to the page only if the response shape changes).
 
 ## Tier 1 (Default): Headless `agent-browser` on i9 (fast, token-lean, parallel-safe)
@@ -110,8 +111,8 @@ chrome-devtools close_page <pageId>
 chrome-devtools stop
 ```
 
-- **Session ID, tab hygiene & cleanup:** `--sessionId` (or `CHROME_DEVTOOLS_SESSION_ID`) must contain hex digits and dashes only. Always start with `--autoConnect --idleTimeout 15m --redactNetworkHeaders --backgroundNewPages`. Before `chrome-devtools stop`, close every temporary tab opened during the pass (`close_page`) and leave only the 1 tab needing human action focused (`select_page <pageId> --bringToFront`), then run `chrome-devtools stop` (disconnects cleanly without closing Chrome).
-- **Keep one session warm across turns:** each fresh `start --autoConnect` triggers a macOS Chrome **Allow** prompt. Keep the same `CHROME_DEVTOOLS_SESSION_ID` alive across follow-up turns instead of calling `start`/`stop` per turn.
+- **Session ID, last-click handoff & tab hygiene:** `--sessionId` (or `CHROME_DEVTOOLS_SESSION_ID`) must contain hex digits and dashes only. Always start with `--autoConnect --idleTimeout 15m --redactNetworkHeaders --backgroundNewPages`. Before handing off to the user, complete 100% of form fields, dropdowns, file uploads, and non-legal checkboxes yourself, scroll the single final button into view, close every temporary tab you opened (`close_page`), and focus only that 1 tab (`select_page <pageId> --bringToFront`).
+- **Keep one session warm across consecutive turns:** each fresh `start --autoConnect` triggers a macOS Chrome **Allow** prompt. Keep the same `CHROME_DEVTOOLS_SESSION_ID` alive across consecutive turns instead of cycling `stop`/`start`; run `chrome-devtools stop` only when the overall task finishes (disconnects cleanly without closing Chrome).
 - **Chain actions in one shell call:** run multiple `chrome-devtools` commands in a single shell invocation and use `evaluate_script --pageId <pageId>` to batch DOM reads/writes instead of burning an LLM turn per click.
 - **Focusing new tabs:** do not pass `--background=false` to `new_page` when the daemon was started with `--backgroundNewPages`; call `select_page <pageId> --bringToFront` instead.
 - **`/browser` subagent:** reuse an existing `/browser` subagent via `send_message` for follow-ups (avoids re-attaching and re-prompting **Allow**), and use `Model: "flash"` for mechanical multi-step browsing.
