@@ -13,6 +13,7 @@ export PATH="$PATH:$HOME/.foundry/bin"
 export PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:$PATH"
 
 [[ ${HOST%%.*} == i9 && -z ${TURBO_HASH-} ]] && export TURBO_BINARY_PATH="$HOME/.local/bin/turbo-gate"
+[[ ${HOST%%.*} == i9 ]] && export CARGO_BUILD_JOBS=12
 
 export HOMEBREW_NO_ANALYTICS=1
 export SUPABASE_ANALYTICS_ENABLED=false

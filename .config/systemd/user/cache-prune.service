@@ -1,0 +1,9 @@
+[Unit]
+Description=Prune verified-inactive build caches under ~/.cache when idle or under disk pressure
+
+[Service]
+Type=oneshot
+Nice=15
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+ExecStart=%h/.local/bin/cache-prune

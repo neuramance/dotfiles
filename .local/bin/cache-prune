@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+import argparse
+import glob
+import json
+import os
+import shutil
+import subprocess
+import time
+
+MONEY_SPRINT_ROOT = os.path.expanduser("~/.cache/money-sprint")
+USER_CACHE_ROOT = os.path.expanduser("~/.cache")
+CACHE_BASENAMES = {
+    "target",
+    "quantum-target",
+    "go-cache",
+    "gocache",
+    "gotmp",
+    "go-build",
+    "build-cache",
+    "gomodcache",
+    "gradle-home",
+    "warm-foundry-cache",
+}
+
+
+def root_usage():
+    st = os.statvfs("/")
+    free_gib = (st.f_bavail * st.f_frsize) / (1024**3)
+    used_pct = 100.0 * (st.f_blocks - st.f_bfree) / st.f_blocks
+    return free_gib, used_pct
+
+
+def active_process_text():
+    chunks = []
+    for entry in glob.glob("/proc/[0-9]*"):
+        try:
+            cmd = open(f"{entry}/cmdline", "rb").read().replace(b"\x00", b" ").decode("utf-8", "ignore")
+            cwd = os.readlink(f"{entry}/cwd")
+            if ".cache" in cmd or ".cache" in cwd:
+                chunks.append(cmd + " " + cwd)
+        except Exception:
+            pass
+    return "\n".join(chunks)
+
+
+def latest_mtime(path):
+    newest = os.path.getmtime(path)
+    try:
+        with os.scandir(path) as it:
+            for i, entry in enumerate(it):
+                if i >= 64:
+                    break
+                try:
+                    mt = entry.stat(follow_symlinks=False).st_mtime
+                    if mt > newest:
+                        newest = mt
+                except OSError:
+                    pass
+    except OSError:
+        pass
+    return newest
+
+
+def is_cache_dir_name(name):
+    return (
+        name in CACHE_BASENAMES
+        or name.startswith("target-")
+        or name.endswith("-target")
+        or name.startswith("go-cache")
+    )
+
+
+def discover_candidates():
+    found = []
+    if os.path.isdir(MONEY_SPRINT_ROOT):
+        for d1 in sorted(os.listdir(MONEY_SPRINT_ROOT)):
+            p1 = os.path.join(MONEY_SPRINT_ROOT, d1)
+            if not os.path.isdir(p1):
+                continue
+            if is_cache_dir_name(d1):
+                found.append((p1, MONEY_SPRINT_ROOT))
+                continue
+            try:
+                entries2 = os.listdir(p1)
+            except OSError:
+                continue
+            for d2 in entries2:
+                p2 = os.path.join(p1, d2)
+                if not os.path.isdir(p2):
+                    continue
+                if is_cache_dir_name(d2):
+                    found.append((p2, p1))
+                    continue
+                try:
+                    entries3 = os.listdir(p2)
+                except OSError:
+                    continue
+                for d3 in entries3:
+                    if is_cache_dir_name(d3):
+                        p3 = os.path.join(p2, d3)
+                        if os.path.isdir(p3):
+                            found.append((p3, p2))
+    if os.path.isdir(USER_CACHE_ROOT):
+        for name in sorted(os.listdir(USER_CACHE_ROOT)):
+            if name.startswith("go-") and name != "go-build":
+                p = os.path.join(USER_CACHE_ROOT, name)
+                if os.path.isdir(p):
+                    found.append((p, USER_CACHE_ROOT))
+    found.sort(key=lambda item: (0 if "target" in os.path.basename(item[0]) else 1, item[0]))
+    return found
+
+
+def remove_tree(path):
+    try:
+        shutil.rmtree(path, ignore_errors=False)
+    except PermissionError:
+        subprocess.run(
+            ["find", path, "-type", "d", "-exec", "chmod", "u+w", "{}", "+"],
+            check=False,
+            stderr=subprocess.DEVNULL,
+            timeout=180,
+        )
+        shutil.rmtree(path, ignore_errors=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="cache-prune")
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--pressure-pct", type=float, default=70.0)
+    parser.add_argument("--normal-hours", type=float, default=24.0)
+    parser.add_argument("--pressure-hours", type=float, default=2.0)
+    ns = parser.parse_args()
+
+    free_before, pct_before = root_usage()
+    min_age_secs = (ns.pressure_hours if pct_before >= ns.pressure_pct else ns.normal_hours) * 3600.0
+    now = time.time()
+    removed = []
+    skipped_active = 0
+    skipped_recent = 0
+
+    for path, parent in discover_candidates():
+        active = active_process_text()
+        if path in active or (parent not in (MONEY_SPRINT_ROOT, USER_CACHE_ROOT) and parent in active):
+            skipped_active += 1
+            continue
+        try:
+            age_secs = now - latest_mtime(path)
+        except FileNotFoundError:
+            continue
+        if age_secs < min_age_secs:
+            skipped_recent += 1
+            continue
+        if not ns.dry_run:
+            remove_tree(path)
+        removed.append(path)
+
+    docker_pruned = False
+    if not ns.dry_run and pct_before >= 75.0:
+        r = subprocess.run(
+            ["docker", "builder", "prune", "-af", "--filter", "until=12h"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=120,
+            check=False,
+        )
+        docker_pruned = r.returncode == 0
+
+    free_after, pct_after = root_usage()
+    print(
+        json.dumps(
+            {
+                "dry_run": ns.dry_run,
+                "min_age_hours": round(min_age_secs / 3600.0, 2),
+                "free_before_gib": round(free_before, 2),
+                "free_after_gib": round(free_after, 2),
+                "used_before_pct": round(pct_before, 1),
+                "used_after_pct": round(pct_after, 1),
+                "removed_count": len(removed),
+                "skipped_active": skipped_active,
+                "skipped_recent": skipped_recent,
+                "docker_pruned": docker_pruned,
+            },
+            separators=(",", ":"),
+            sort_keys=True,
+        )
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -105,20 +105,20 @@ The tunnels check i9's host key against its `i9` entry in `known_hosts` (`HostKe
 
 `~/Library/LaunchAgents/io.github.neuramance.i9-netconsole.plist` listens on the cable address, UDP `10.42.0.1:6666`, and appends each kernel message i9 sends, stamped with the Mac's time, to `~/Library/Logs/i9-netconsole.log`. i9's kernel sends warnings and worse there (everything once it panics) straight from the network driver, so the cause of a hang reaches the Mac even when i9's disk or userspace has stopped. A line reads `<time> <level>,<sequence>,<microseconds since boot>,-;<message>`. Messages sent while the cable is out or the Mac is asleep are lost; macOS restarts the listener every 10 seconds until the cable address exists.
 
-On i9, three pieces turn a hang into a record and a reboot. `netconsole.service` loads the sender, addressed to the Mac adapter's MAC, because the Mac drops a unicast datagram sent to the broadcast MAC. `kernel.hung_task_panic` panics when a task has been blocked for 120 seconds, which kdump saves to `/var/crash` before rebooting. systemd arms the Intel TCO watchdog, which resets the machine when PID 1 has not run for 10 minutes; that is long enough for the hung-task panic and its dump to finish first. To recreate them on i9, with `en7`'s address from `networksetup -listallhardwareports` on the Mac in place of `<en7 MAC address>`:
+On i9, three pieces turn a hang into a record and a reboot. `netconsole.service` loads the sender, addressed to the Mac adapter's MAC, because the Mac drops a unicast datagram sent to the broadcast MAC. `kernel.hung_task_panic` panics when a task has been blocked for 240 seconds, which kdump saves to `/var/crash` before rebooting. systemd arms the Intel TCO watchdog, which resets the machine when PID 1 has not run for 10 minutes; that is long enough for the hung-task panic and its dump to finish first. To recreate them on i9, with `en7`'s address from `networksetup -listallhardwareports` on the Mac in place of `<en7 MAC address>`:
 
 ```sh
 printf '[Unit]\nDescription=Load the Intel TCO watchdog driver, which Ubuntu deny-lists for automatic loading\nDefaultDependencies=no\nBefore=sysinit.target\n\n[Service]\nType=oneshot\nRemainAfterExit=yes\nExecStart=/usr/sbin/modprobe iTCO_wdt\n\n[Install]\nWantedBy=sysinit.target\n' | sudo tee /etc/systemd/system/iTCO_wdt.service >/dev/null
 printf '[Unit]\nDescription=Send kernel messages to m4 over the direct Ethernet link\nBindsTo=sys-subsystem-net-devices-enp3s0.device\nAfter=sys-subsystem-net-devices-enp3s0.device\n\n[Service]\nType=oneshot\nRemainAfterExit=yes\nExecStart=/usr/sbin/modprobe netconsole netconsole=+6665@10.42.0.2/enp3s0,6666@10.42.0.1/%s\nExecStop=/usr/sbin/modprobe -r netconsole\n\n[Install]\nWantedBy=multi-user.target\n' '<en7 MAC address>' | sudo tee /etc/systemd/system/netconsole.service >/dev/null
 sudo mkdir -p /etc/systemd/system.conf.d
 printf '[Manager]\nRuntimeWatchdogSec=10min\n' | sudo tee /etc/systemd/system.conf.d/watchdog.conf >/dev/null
-printf 'kernel.hung_task_panic = 1\nkernel.hung_task_check_interval_secs = 30\nkernel.printk = 5 4 1 7\n' | sudo tee /etc/sysctl.d/90-hang-capture.conf >/dev/null
+printf 'kernel.hung_task_panic = 1\nkernel.hung_task_timeout_secs = 240\nkernel.hung_task_check_interval_secs = 30\nkernel.printk = 5 4 1 7\n' | sudo tee /etc/sysctl.d/90-hang-capture.conf >/dev/null
 sudo systemctl daemon-reload && sudo systemctl enable --now iTCO_wdt netconsole && sudo systemctl restart systemd-sysctl && sudo systemctl daemon-reexec
 ```
 
 ## `chrome-bridge`
 
-`.config/chrome-bridge/chrome-bridge.swift` and `.config/chrome-bridge/Info.plist` build `~/Applications/chrome-bridge.app` (`io.github.neuramance.chrome-bridge`), a native arm64 helper loaded by the untracked `~/Library/LaunchAgents/com.w.chrome-bridge-i9.plist`. It watches Chrome's `DevToolsActivePort`, serves status on `127.0.0.1:47129`, and reverse-forwards Chrome remote debugging (`127.0.0.1:9222`) to `i9` (`~/.local/bin/chrome-bridge-receive`) with `-o ControlMaster=no` so it stays isolated from interactive SSH multiplexing. Running as a dedicated signed bundle lets macOS 27 App Data Protection / Full Disk Access be granted only to `chrome-bridge.app` rather than `/opt/homebrew/bin/python3`. Build or rebuild with:
+`.config/chrome-bridge/chrome-bridge.swift` and `.config/chrome-bridge/Info.plist` build `~/Applications/chrome-bridge.app` (`io.github.neuramance.chrome-bridge`), a native arm64 helper loaded by the untracked `~/Library/LaunchAgents/com.w.chrome-bridge-i9.plist`. It watches Chrome's `DevToolsActivePort`, serves status on `127.0.0.1:47129`, and reverse-forwards Chrome remote debugging (`127.0.0.1:9222`) to `i9` (`~/.local/bin/chrome-bridge-receive`) with `-o ControlMaster=no` so it stays isolated from interactive SSH multiplexing. On i9, `/etc/ssh/sshd_config.d/99-z-keepalive.conf` (`Match all`, `ClientAliveInterval 30`, `ClientAliveCountMax 3`, lexically after `99-i9-tunnel.conf` so `i9-tunnel` keeps 15 seconds) reaps orphaned `9222` sockets within 90 seconds after the Mac sleeps or drops Wi-Fi. Running as a dedicated signed bundle lets macOS 27 App Data Protection / Full Disk Access be granted only to `chrome-bridge.app` rather than `/opt/homebrew/bin/python3`. Build or rebuild with:
 
 ```sh
 app=~/Applications/chrome-bridge.app
@@ -216,6 +216,26 @@ To pair an account, install mosh, which `apt-setup.sh` does, and moshi-hook as t
 On i9, `.zshenv` sets `TURBO_BINARY_PATH` to `~/.local/bin/turbo-gate`, so turbo's launcher in every checkout (`node_modules/.bin/turbo`, which `pnpm check`, `pnpm test`, `pnpm build` and `pnpm exec turbo run …` all start) runs the gate in place of its binary. The gate takes one of two lanes, the locks `~/.cache/turbo-gate.1.lock` and `turbo-gate.2.lock`, then becomes the checkout's own turbo with the variable unset, so signals and the exit status are turbo's own. Nothing a run starts is gated again: `.zshenv` leaves the variable unset inside a turbo task, where turbo sets `TURBO_HASH`. The first lane is always open; the second only while 47 GiB of memory is available, twice the 19 GiB a from-scratch `pnpm check` in a large monorepo peaks at plus a tenth of i9's 92. With memory to spare, two turbo runs across all of `w`'s sessions overlap, a short one beside a long one; with memory tight they go one at a time; a third always waits. Three such checks started together peak at 37 GiB through the gate, as much as two ungated; three at once ungated fits the stall of 2026-11-20.
 
 A run that has to wait says so on stderr, looks again five times a second, and gives up with exit status 75 after 15 minutes. A `tail --pid` the gate leaves behind keeps the lane's lock open until turbo's launcher exits, within a tenth of a second; turbo and everything it starts have the descriptor closed, so no server a task leaves running keeps a lane. `lslocks` names the holders. A turbo run meant to last, such as `pnpm fuzz`, holds a lane, and with memory tight every other run: start it ungated with `TURBO_BINARY_PATH= pnpm fuzz`.
+
+## `i9` build and storage guardrails
+
+Four host guardrails protect i9's DRAM-less NVMe and 92 GiB RAM under concurrent multi-agent Rust/Go workloads:
+
+- `~/.local/bin/cache-prune` and `~/.config/systemd/user/cache-prune.{service,timer}` run every 2 hours (`Nice=15`, best-effort priority 7) and prune only verified-inactive (`0` `/proc` references) build cache directories (`target*`, `*-target`, `go-cache*`, `gocache`, `gotmp`, `gomodcache`, `gradle-home`, `warm-foundry-cache`) under `~/.cache/money-sprint` and orphaned `~/.cache/go-*` older than 24 hours normally or 2 hours once `/` reaches 70% (plus `docker builder prune -af --filter until=12h` at 75%). Enable with `systemctl --user enable --now cache-prune.timer`.
+- `.zshenv` exports `CARGO_BUILD_JOBS=12` on i9; host-local `~/.cargo/config.toml` (`[build]` / `jobs = 12`) enforces the same cap for non-zsh shells (`bash -c`, systemd).
+- `/etc/sysctl.d/90-dirty-writeback.conf` caps dirty page cache at `256 MiB` background / `1 GiB` hard (`vm.dirty_background_bytes = 268435456`, `vm.dirty_bytes = 1073741824`) instead of Linux's 10%/20% (`9.2`/`18.4 GiB`) defaults, preventing multi-minute writeback stalls on consumer NVMe that otherwise trip `kernel.hung_task_panic`.
+- `/etc/systemd/system/fstrim.service.d/10-nvme-minimum.conf` adds `--minimum 16M` to weekly `fstrim.service` so small fragmented extents do not stall the SSD controller.
+
+To recreate the root-owned drop-ins on i9:
+
+```sh
+printf 'Match all\n\tClientAliveInterval 30\n\tClientAliveCountMax 3\n' | sudo tee /etc/ssh/sshd_config.d/99-z-keepalive.conf >/dev/null
+printf 'vm.dirty_background_bytes = 268435456\nvm.dirty_bytes = 1073741824\n' | sudo tee /etc/sysctl.d/90-dirty-writeback.conf >/dev/null
+sudo mkdir -p /etc/systemd/system/fstrim.service.d
+printf '[Service]\nExecStart=\nExecStart=/sbin/fstrim --listed-in /etc/fstab:/proc/self/mountinfo --minimum 16M --verbose --quiet-unsupported\n' | sudo tee /etc/systemd/system/fstrim.service.d/10-nvme-minimum.conf >/dev/null
+sudo chmod 0644 /etc/ssh/sshd_config.d/99-z-keepalive.conf /etc/sysctl.d/90-dirty-writeback.conf /etc/systemd/system/fstrim.service.d/10-nvme-minimum.conf
+sudo sshd -t && sudo systemctl reload ssh && sudo sysctl --system && sudo systemctl daemon-reload
+```
 
 ## Headless Chrome for agents
 
