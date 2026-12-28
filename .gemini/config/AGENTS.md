@@ -96,6 +96,10 @@ Execute web/browser tasks yourself — never hand the user manual steps or recom
 - Keep parallel edits on disjoint files in `workspace: "inherit"`, or use `workspace: "branch"` (in Git repos, integrating changes before cleanup) only when writers would collide on overlapping files, Git state, or build outputs.
 - Reserve `run_workflow` for large, uniform fan-outs (roughly 8+ dynamically discovered items) where a Python loop beats ad-hoc subagent calls.
 
+## Formal kernels (`idris-llvm`)
+
+Default to `idris-llvm` (`~/.local/bin/idris-llvm`; load the `idris-llvm` skill) for high-stakes `%default total` verification, compliance, accounting, and risk-gate kernels compiled to freestanding zero-import Wasm64 libraries or `libc`-only native binaries. Keep hot systems engines, HTTP servers, and ML loops in Rust/C/Python.
+
 ## Quality gates are one-way
 
 A red gate (linter, ceiling, verify script, hook) means the work is not done: report the failing output. Fix the code. Never loosen a ceiling, add a suppression or per-file override, widen ignores, loosen counting options, weaken a gate or its hooks, or bypass with --no-verify. Over a ceiling, extract along a real seam. Change a check only when independent evidence proves it defective.

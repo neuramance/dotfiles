@@ -1,0 +1,73 @@
+#!/bin/sh
+set -eu
+
+ROOT="${IDRIS_LLVM_ROOT:-$HOME/code/idris-llvm}"
+if [ -n "${IDRIS_LLVM_HOSTED:-}" ]; then
+  HOSTED="$IDRIS_LLVM_HOSTED"
+elif [ -d "$HOME/.local/share/idris-llvm/current/exec/idris-llvm_app" ]; then
+  HOSTED=$(cd "$HOME/.local/share/idris-llvm/current" && pwd -P)
+elif [ -d "$ROOT/build/hosted/current/exec/idris-llvm_app" ]; then
+  HOSTED=$(cd "$ROOT/build/hosted/current" && pwd -P)
+else
+  printf 'idris-llvm: no hosted compiler found in %s or %s/build/hosted/current\n' "$HOME/.local/share/idris-llvm/current" "$ROOT" >&2
+  exit 127
+fi
+
+SCHEME="$ROOT/.toolchain/chez/bin/scheme"
+if [ ! -x "$SCHEME" ]; then
+  SCHEME=$(command -v scheme 2>/dev/null || true)
+fi
+if [ -z "$SCHEME" ] || [ ! -x "$SCHEME" ]; then
+  printf 'idris-llvm: Chez Scheme binary not found at %s/.toolchain/chez/bin/scheme\n' "$ROOT" >&2
+  exit 127
+fi
+
+APP="$HOSTED/exec/idris-llvm_app"
+export IDRIS_LLVM_ROOT="$ROOT"
+export IDRIS_LLVM_HOSTED="$HOSTED"
+export IDRIS_LLVM_RUNTIME_DIR="${IDRIS_LLVM_RUNTIME_DIR:-$HOSTED/runtime}"
+export PATH="$ROOT/.toolchain/chez/bin:$PATH"
+export LD_LIBRARY_PATH="$APP${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export DYLD_LIBRARY_PATH="$APP${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}"
+export IDRIS2_INC_SRC="$APP"
+
+HAS_PREFIX=0
+HAS_TOOL_PROCS=0
+NEEDS_TOOL_PROCS=1
+EXPECT_EMIT=0
+for arg in "$@"; do
+  if [ "$EXPECT_EMIT" = 1 ]; then
+    EXPECT_EMIT=0
+    case "$arg" in
+      exe) ;;
+      *) NEEDS_TOOL_PROCS=0 ;;
+    esac
+    continue
+  fi
+  case "$arg" in
+    --prefix|--prefix=*) HAS_PREFIX=1 ;;
+    --tool-processes|--tool-processes=*) HAS_TOOL_PROCS=1 ;;
+    --library|--check|-c|--interface|--help|-h|--emit-llvm|--emit-ir|--print-cpu-flags|--print-target-triple|--print-link-flags)
+      NEEDS_TOOL_PROCS=0 ;;
+    --emit) EXPECT_EMIT=1 ;;
+    --emit=exe) ;;
+    --emit=*) NEEDS_TOOL_PROCS=0 ;;
+  esac
+done
+
+set -- "$APP/idris-llvm.so" "$@"
+if [ "$HAS_PREFIX" = 0 ] && [ "$NEEDS_TOOL_PROCS" = 1 ] && [ "$HAS_TOOL_PROCS" = 0 ]; then
+  shift
+  set -- "$APP/idris-llvm.so" --prefix "$HOSTED/prefix" --tool-processes=1 "$@"
+elif [ "$HAS_PREFIX" = 0 ]; then
+  shift
+  set -- "$APP/idris-llvm.so" --prefix "$HOSTED/prefix" "$@"
+elif [ "$NEEDS_TOOL_PROCS" = 1 ] && [ "$HAS_TOOL_PROCS" = 0 ]; then
+  shift
+  set -- "$APP/idris-llvm.so" --tool-processes=1 "$@"
+fi
+
+if [ "$(uname -s)" = Linux ] && command -v taskset >/dev/null 2>&1; then
+  exec taskset -c 0 "$SCHEME" --program "$@"
+fi
+exec "$SCHEME" --program "$@"

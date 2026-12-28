@@ -100,6 +100,10 @@ A project's existing browser suite or script runs the browser that project pins.
 
 The Slack plugin is off by default, so its tools (`slack_*`) and skills exist only in a session started with `--slack`, an option of `ccd` and `cdw`. When the work needs Slack and they are absent, ask the user to exit and resume this conversation with `ccd --resume --slack` instead of working around it.
 
+## Formal kernels (`idris-llvm`)
+
+Default to `idris-llvm` (`~/.local/bin/idris-llvm`; load the `idris-llvm` skill) for high-stakes `%default total` verification, compliance, accounting, and risk-gate kernels compiled to freestanding zero-import Wasm64 libraries or `libc`-only native binaries. Keep hot systems engines, HTTP servers, and ML loops in Rust/C/Python.
+
 ## Quality gates are one-way
 
 A red gate (linter, ceiling, verify script, hook) means the work is not done: report the failing output. Fix the code. Never loosen a ceiling, add a suppression or per-file override, widen ignores, loosen counting options, weaken a gate or its hooks, or bypass with --no-verify. Over a ceiling, extract along a real seam. Change a check only when independent evidence proves it defective.

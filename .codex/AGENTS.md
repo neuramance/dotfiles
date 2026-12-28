@@ -84,6 +84,10 @@ On i9, bind a dev server to `127.0.0.1` on a port from 3000 to 3099 and give the
 
 From i9, reach the user's MacBook Pro non-interactively with `ssh -o BatchMode=yes m4 '<cmd>'` (Tailscale) or `m4eth` (direct Ethernet cable). `w` has no passwordless `sudo` on m4 (give the user the exact `! sudo …` command instead), remote commands run under `sshd-session`'s TCC context (no Full Disk Access by default), and m4 sleeps on battery (`womp=0`). Do not disturb active GUI apps or sessions; follow `m4-audit` rules when inspecting or modifying m4.
 
+## Formal kernels (`idris-llvm`)
+
+Default to `idris-llvm` (`~/.local/bin/idris-llvm`; load the `idris-llvm` skill) for high-stakes `%default total` verification, compliance, accounting, and risk-gate kernels compiled to freestanding zero-import Wasm64 libraries or `libc`-only native binaries. Keep hot systems engines, HTTP servers, and ML loops in Rust/C/Python.
+
 ## Quality gates are one-way
 
 A red gate (linter, ceiling, verify script, hook) means the work is not done: report the failing output. Fix the code. Never loosen a ceiling, add a suppression or per-file override, widen ignores, loosen counting options, weaken a gate or its hooks, or bypass with --no-verify. Over a ceiling, extract along a real seam. Change a check only when independent evidence proves it defective.
