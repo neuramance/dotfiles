@@ -15,6 +15,9 @@ else
 fi
 
 BIN="$HOSTED/exec/rust2idris"
+if [ ! -x "$BIN" ] && [ -x "$HOME/.local/share/idris-llvm/current/exec/rust2idris" ]; then
+  BIN="$HOME/.local/share/idris-llvm/current/exec/rust2idris"
+fi
 if [ ! -x "$BIN" ]; then
   printf 'rust2idris: binary not found at %s\n' "$BIN" >&2
   exit 127
