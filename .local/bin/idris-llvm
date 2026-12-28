@@ -6,10 +6,18 @@ if [ -n "${IDRIS_LLVM_HOSTED:-}" ]; then
   HOSTED="$IDRIS_LLVM_HOSTED"
 elif [ -d "$HOME/.local/share/idris-llvm/current/exec/idris-llvm_app" ]; then
   HOSTED=$(cd "$HOME/.local/share/idris-llvm/current" && pwd -P)
+elif [ -f "$ROOT/build/hosted/current.run" ]; then
+  RUN_NAME=$(cat "$ROOT/build/hosted/current.run")
+  if [ -d "$ROOT/build/hosted/$RUN_NAME/exec/idris-llvm_app" ]; then
+    HOSTED=$(cd "$ROOT/build/hosted/$RUN_NAME" && pwd -P)
+  else
+    printf 'idris-llvm: hosted run %s listed in %s/build/hosted/current.run is missing\n' "$RUN_NAME" "$ROOT" >&2
+    exit 127
+  fi
 elif [ -d "$ROOT/build/hosted/current/exec/idris-llvm_app" ]; then
   HOSTED=$(cd "$ROOT/build/hosted/current" && pwd -P)
 else
-  printf 'idris-llvm: no hosted compiler found in %s or %s/build/hosted/current\n' "$HOME/.local/share/idris-llvm/current" "$ROOT" >&2
+  printf 'idris-llvm: no hosted compiler found in %s or %s/build/hosted\n' "$HOME/.local/share/idris-llvm/current" "$ROOT" >&2
   exit 127
 fi
 

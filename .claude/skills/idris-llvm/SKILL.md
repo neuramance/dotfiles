@@ -27,8 +27,9 @@ idris-llvm --total --check --source-dir <dir> <dir>/Core.idr
 
 1. **Split `Core.idr` from `Kernel.idr`:** `--library` requires fixed-width boundary types (`Bits8`, `Bits32`, `Int64`, `String`) on every exported symbol in the root module. Put arbitrary-precision `Integer`/`Nat` proofs (`BalanceProof`, `ClaimProof`, `ScreeningProof`, `RiskDecision`) in `Core.idr`, and have `Kernel.idr` export only the thin wire-safe wrappers that cast into `Core.idr`.
 2. **Alphabetical Wasm64 `IDRC` method IDs:** `idris-llvm --library` assigns Wasm64 method IDs (`api.begin(methodId, len)`) in **alphabetical order of exported function names**, not source declaration order. Always verify against `WebAssembly.Module.customSections(mod, "idris2ts")`.
-3. **Mandatory Wasm64 verification checks (Node 24+):** Assert `WebAssembly.Module.imports(mod).length === 0`, `customSections(mod, "idris2ts").length === 1`, exact SHA-256, functional proof verdicts, and constant `api.memory.grow(0n)` across repeated Perceus-RC calls.
-4. **Toolchain pin hygiene:** Upstream `bjornpagen/idris-llvm` (`/home/w/code/idris-llvm`) has no CI and `origin/main` frequently breaks mid-refactor. `~/.local/share/idris-llvm/current` pins the verified green hosted build (`2d58c9ac`, LLVM 24). Before updating `current`, verify a clean `./dev build` on P-core 0 (`taskset -c 0 ./dev build`) and re-run native + Wasm64 kernel tests.
+3. **Entry module matches filename:** Executable roots require `module <Stem>` matching `<Stem>.idr` (e.g., `Main.idr -> module Main`, `RiskGateMain.idr -> module RiskGateMain`).
+4. **Mandatory Wasm64 verification checks (Node 24+):** Assert `WebAssembly.Module.imports(mod).length === 0`, `customSections(mod, "idris2ts").length === 1`, exact SHA-256, functional proof verdicts, and constant `api.memory.grow(0n)` across repeated Perceus-RC calls.
+5. **Toolchain pin hygiene:** Upstream `bjornpagen/idris-llvm` (`/home/w/code/idris-llvm`) has no CI and `origin/main` can break mid-refactor. `~/.local/share/idris-llvm/current` pins the verified green hosted build (`de6820c2`, LLVM 24; upstream publishes atomic generations via `build/hosted/current.run`). Before updating `current`, verify a clean `./dev build` and `./dev uop-check` on P-core 0 (`taskset -c 0 ./dev build`) and re-run native + Wasm64 kernel tests.
 
 ## Canonical Reference
 
