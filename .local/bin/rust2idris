@@ -1,0 +1,42 @@
+#!/bin/sh
+set -eu
+
+ROOT="${IDRIS_LLVM_ROOT:-$HOME/code/idris-llvm}"
+if [ -n "${IDRIS_LLVM_HOSTED:-}" ]; then
+  HOSTED="$IDRIS_LLVM_HOSTED"
+elif [ -d "$HOME/.local/share/idris-llvm/current/exec/idris-llvm_app" ]; then
+  HOSTED=$(cd "$HOME/.local/share/idris-llvm/current" && pwd -P)
+elif [ -f "$ROOT/build/hosted/current.run" ]; then
+  RUN_NAME=$(cat "$ROOT/build/hosted/current.run")
+  HOSTED=$(cd "$ROOT/build/hosted/$RUN_NAME" && pwd -P)
+else
+  printf 'rust2idris: no hosted idris-llvm installation found\n' >&2
+  exit 127
+fi
+
+BIN="$HOSTED/exec/rust2idris"
+if [ ! -x "$BIN" ]; then
+  printf 'rust2idris: binary not found at %s\n' "$BIN" >&2
+  exit 127
+fi
+
+TOOLCHAIN="$ROOT/.toolchain"
+RUSTC=$(ls -1 "$TOOLCHAIN/rustup/toolchains/"*/bin/rustc 2>/dev/null | head -n 1 || true)
+if [ -z "$RUSTC" ] || [ ! -x "$RUSTC" ]; then
+  printf 'rust2idris: pinned nightly rustc not found under %s/rustup/toolchains\n' "$TOOLCHAIN" >&2
+  exit 127
+fi
+
+export RUSTUP_HOME="$TOOLCHAIN/rustup"
+export CARGO_HOME="$TOOLCHAIN/cargo"
+export RUSTC
+export LLVM_BIN="$TOOLCHAIN/llvm/bin"
+export IDRIS_LLVM_ROOT="$ROOT"
+export IDRIS_LLVM_HOSTED="$HOSTED"
+export IDRIS_LLVM_RUNTIME_DIR="${IDRIS_LLVM_RUNTIME_DIR:-$HOSTED/runtime}"
+export PATH="${RUSTC%/*}:$LLVM_BIN:$TOOLCHAIN/chez/bin:$PATH"
+
+if command -v taskset >/dev/null 2>&1; then
+  exec taskset -c 0 "$BIN" "$@"
+fi
+exec "$BIN" "$@"
