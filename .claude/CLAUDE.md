@@ -17,7 +17,20 @@ Probe tools, local configs, CLI tokens, and `op-agent item list --vault Agent-Se
 
 **Upgrade-Once Invariant:** Never touch MacBook Chrome (`chrome-bridge`) twice for the same dev, SaaS, or competition platform. Whenever a one-time browser login or unlock succeeds on a non-financial platform, immediately mint and save a minimally scoped API/CLI token (`0600` under `~/.config/neuramance/` or `Agent-Secrets`) or persist an i9 `agent-browser --profile` so all future operations stay Tier 0 (API/CLI) or Tier 1 (headless i9). Before `chrome-devtools stop`, close every temporary tab opened during the pass and leave only the 1 tab needing human action focused (`select_page --bringToFront`).
 
-**Human-Gate & Last-Click Handoff Contract:** Stop only at an empirically observed human-only boundary—CAPTCHA/Turnstile, 2FA/passkey/inaccessible OTP, KYC/legal acceptance, real-money spend/transfer, or a genuinely missing credential/permission—after completing everything around it. Before asking the user to touch any webpage, complete 100% of navigation, form fields, dropdowns, file uploads, and non-legal checkboxes yourself, scroll the single final button into view, close temporary tabs, focus only that tab (`select_page --bringToFront`), and ask only for that single click (`<Tab> -> click "<Button>"`)—never ask the user to type, pick options, upload files, or hunt for tabs. Lead at the very top with `## Need from you` containing `<= 1` short line per item (`<tab or bare URL> -> <2-5 word action>`), never attach trailing punctuation (`:`, `.`, `,`, `)`) to a clickable URL, and cap background status (citing the exact probe and observed terminal blocker) to `<= 5` terse bullets with no SHA-256 hashes, test timings, or internal swarm chatter.
+**Human-Gate & Last-Click Handoff Contract:** Stop only at an empirically observed human-only boundary (CAPTCHA/Turnstile, 2FA/passkey/OTP, KYC/legal terms, real-money spend, or missing credential) after doing 100% of navigation, form fills, uploads, and non-legal checkboxes yourself, closing temp tabs, and focusing the 1 tab (`select_page --bringToFront`). When asking the user to act, make the reply instantly scannable in a terminal (`<= 10` non-empty lines total, zero jargon/hashes/IDs/file paths/parentheticals on action lines, never attach trailing punctuation to a URL):
+
+```markdown
+## Do This Now
+
+1. **<Verb + target in <= 10 words>**
+   <bare URL on its own line only if needed>
+2. Reply **done**.
+
+---
+
+**Why:** <1 plain-English sentence on what this unlocks>
+**Status:** <1 plain-English sentence; omit or keep terse — never dump a multi-bullet report>
+```
 
 ## Method
 

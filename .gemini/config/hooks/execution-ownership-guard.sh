@@ -35,7 +35,15 @@ decision=$(tail -n 200 "$transcript_path" 2>/dev/null | jq -Rsc '
   ($rows | to_entries | map(select(.value.type == "USER_INPUT")) | last | .key // -1) as $uidx |
   ($rows[($uidx + 1):]) as $turn |
   ($turn | map(select(.type == "PLANNER_RESPONSE" and ((.content // "") | length > 0))) | last | .content // "") as $final |
-  if ($final | test(delegation_re; "i")) | not then
+  ($final | test("(^|\\n)##[[:space:]]+(Do This Now|Need from you)\\b"; "i")) as $is_handoff |
+  ($final | split("\n") | map(gsub("^[[:space:]]+|[[:space:]]+$"; "")) | map(select(length > 0))) as $nonempty |
+  ($nonempty | map(select(test("^[0-9]+\\.[[:space:]]"))) | any(length > 100)) as $long_step |
+  if $is_handoff and (($nonempty | length) > 10 or $long_step or ($final | test("(^|\\n)##[[:space:]]+Need from you\\b"; "i"))) then
+    {
+      decision: "continue",
+      reason: "Handoff clarity guard: use `## Do This Now` with short bold numbered steps (<= 100 chars each, bare URL on its own line with no trailing punctuation), a `---` divider, and at most 2 plain-English lines (`**Why:**`, `**Status:**`), totaling <= 10 non-empty lines with no jargon/hashes/wall-of-text bullets."
+    }
+  elif ($final | test(delegation_re; "i")) | not then
     {}
   else
     ($turn | map(select(.type == "PLANNER_RESPONSE") | (.tool_calls // [])) | add // []) as $tcs |
