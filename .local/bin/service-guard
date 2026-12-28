@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+import ast
+import concurrent.futures
+import json
+import pathlib
+import re
+import sys
+import tokenize
+
+SECRET_RE = re.compile(
+    r"(?:rk_live_|sk_live_|whsec_|apify_api_|mercury_production_|ghp_|github_pat_|xoxb-|xoxp-|sk-ant-|sk-proj-|BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY)"
+)
+UNPAID_COMPLETE_RE = re.compile(
+    r"""payment_status["')\]]*\s*(?:==|!=)\s*["']paid["']\s*(?:or|and)\s*[^,\n]*status["')\]]*\s*(?:==|!=)\s*["']complete["']"""
+)
+BLOCKING_CALLS = frozenset({"subprocess.run", "subprocess.check_output", "sqlite3.connect", "httpx.get", "httpx.post", "urllib.request.urlopen"})
+TIMEOUT_CALLS = frozenset({"subprocess.run", "urllib.request.urlopen", "httpx.get", "httpx.post", "httpx.put", "httpx.delete"})
+
+
+def dotted_name(node):
+    parts = []
+    cur = node
+    while isinstance(cur, ast.Attribute):
+        parts.append(cur.attr)
+        cur = cur.value
+    if isinstance(cur, ast.Name):
+        parts.append(cur.id)
+        return ".".join(reversed(parts))
+    return ""
+
+
+def check_py_file(path):
+    findings = []
+    rel = str(path)
+    try:
+        src = path.read_text(encoding="utf-8")
+    except Exception as exc:
+        return [{"file": rel, "line": 1, "rule": "read_error", "msg": str(exc)}]
+    if SECRET_RE.search(src) and "SECRET_PREFIXES" not in src and "SECRET_RE" not in src and "test_" not in path.name:
+        findings.append({"file": rel, "line": 1, "rule": "secret_prefix", "msg": "potential live secret literal"})
+    for m in UNPAID_COMPLETE_RE.finditer(src):
+        line = src.count("\n", 0, m.start()) + 1
+        findings.append({"file": rel, "line": line, "rule": "unpaid_complete_bypass", "msg": "accepting status==complete allows unpaid async checkout"})
+    try:
+        tree = ast.parse(src, filename=rel)
+    except SyntaxError as exc:
+        return findings + [{"file": rel, "line": exc.lineno or 1, "rule": "syntax_error", "msg": str(exc)}]
+    with path.open("rb") as fh:
+        try:
+            for tok in tokenize.tokenize(fh.readline):
+                if tok.type == tokenize.COMMENT and not (tok.start[0] == 1 and tok.string.startswith("#!")):
+                    findings.append({"file": rel, "line": tok.start[0], "rule": "comment", "msg": "comment forbidden"})
+                    break
+        except tokenize.TokenError:
+            pass
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            name = dotted_name(node.func)
+            if name in TIMEOUT_CALLS and not any(k.arg == "timeout" for k in node.keywords):
+                findings.append({"file": rel, "line": node.lineno, "rule": "missing_timeout", "msg": f"{name} missing explicit timeout="})
+        elif isinstance(node, ast.AsyncFunctionDef):
+            for child in ast.walk(node):
+                if isinstance(child, ast.Call):
+                    cname = dotted_name(child.func)
+                    if cname in BLOCKING_CALLS:
+                        findings.append({"file": rel, "line": child.lineno, "rule": "blocking_in_async", "msg": f"{cname} inside async def {node.name}"})
+        elif isinstance(node, ast.FunctionDef) and node.name == "_connect":
+            seg = ast.get_source_segment(src, node) or ""
+            if "journal_mode=WAL" in seg:
+                findings.append({"file": rel, "line": node.lineno, "rule": "wal_per_connect", "msg": "PRAGMA journal_mode=WAL inside _connect(); move to _init_db"})
+    return findings
+
+
+def main():
+    roots = [pathlib.Path(p) for p in sys.argv[1:]] or [
+        pathlib.Path("/home/w/code") / name
+        for name in ("verify", "accesstag", "taxpacket", "erate-shredder", "edgetape", "insidertape", "buildoutpulse", "directats")
+    ]
+    files = []
+    for root in roots:
+        if root.is_file() and root.suffix == ".py":
+            files.append(root)
+        elif root.is_dir():
+            for p in sorted(root.rglob("*.py")):
+                if any(part in (".venv", "venv", "__pycache__", ".git", "node_modules") for part in p.parts):
+                    continue
+                if p.name.startswith("test_") or "tests" in p.parts:
+                    continue
+                files.append(p)
+    all_findings = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        for res in pool.map(check_py_file, files):
+            all_findings.extend(res)
+    print(json.dumps({"ok": len(all_findings) == 0, "files_checked": len(files), "count": len(all_findings), "findings": all_findings}, indent=2))
+    return 0 if not all_findings else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
