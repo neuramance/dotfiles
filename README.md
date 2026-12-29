@@ -219,22 +219,24 @@ A run that has to wait says so on stderr, looks again five times a second, and g
 
 ## `i9` build and storage guardrails
 
-Four host guardrails protect i9's DRAM-less NVMe and 92 GiB RAM under concurrent multi-agent Rust/Go workloads:
+Five host guardrails protect i9's DRAM-less NVMe and 92 GiB RAM under concurrent multi-agent Rust/Go workloads:
 
 - `~/.local/bin/cache-prune` and `~/.config/systemd/user/cache-prune.{service,timer}` run every 2 hours (`Nice=15`, best-effort priority 7) and prune only verified-inactive (`0` `/proc` references) build cache directories (`target*`, `*-target`, `go-cache*`, `gocache`, `gotmp`, `gomodcache`, `gradle-home`, `warm-foundry-cache`) under `~/.cache/money-sprint` and orphaned `~/.cache/go-*` older than 24 hours normally or 2 hours once `/` reaches 70% (plus `docker builder prune -af --filter until=12h` at 75%). Enable with `systemctl --user enable --now cache-prune.timer`.
 - `.zshenv` exports `CARGO_BUILD_JOBS=12` on i9; host-local `~/.cargo/config.toml` (`[build]` / `jobs = 12`) enforces the same cap for non-zsh shells (`bash -c`, systemd).
-- `/etc/sysctl.d/90-dirty-writeback.conf` caps dirty page cache at `256 MiB` background / `1 GiB` hard (`vm.dirty_background_bytes = 268435456`, `vm.dirty_bytes = 1073741824`) instead of Linux's 10%/20% (`9.2`/`18.4 GiB`) defaults, preventing multi-minute writeback stalls on consumer NVMe that otherwise trip `kernel.hung_task_panic`.
+- `/etc/sysctl.d/90-dirty-writeback.conf` caps dirty page cache at `256 MiB` background / `1 GiB` hard (`vm.dirty_background_bytes = 268435456`, `vm.dirty_bytes = 1073741824`) instead of Linux's 10%/20% (`9.2`/`18.4 GiB`) defaults and sets `vm.page-cluster = 0` (single-page 4 KiB swap-in), preventing multi-minute writeback stalls and swap readahead amplification on consumer NVMe.
+- `/etc/tmpfiles.d/zswap.conf` enables in-kernel `zswap` with `zstd` compression and a `15%` RAM pool cap (`~13.8 GiB` compressed, absorbing `~45–55 GiB` of swapped pages in RAM with built-in LRU shrinker eviction to `/swap.img`, zero extra packages or daemons, and zero disk writes until the pool fills).
 - `/etc/systemd/system/fstrim.service.d/10-nvme-minimum.conf` adds `--minimum 16M` to weekly `fstrim.service` so small fragmented extents do not stall the SSD controller.
 
 To recreate the root-owned drop-ins on i9:
 
 ```sh
 printf 'Match all\n\tClientAliveInterval 30\n\tClientAliveCountMax 3\n' | sudo tee /etc/ssh/sshd_config.d/99-z-keepalive.conf >/dev/null
-printf 'vm.dirty_background_bytes = 268435456\nvm.dirty_bytes = 1073741824\n' | sudo tee /etc/sysctl.d/90-dirty-writeback.conf >/dev/null
+printf 'vm.dirty_background_bytes = 268435456\nvm.dirty_bytes = 1073741824\nvm.page-cluster = 0\n' | sudo tee /etc/sysctl.d/90-dirty-writeback.conf >/dev/null
+printf 'w /sys/module/zswap/parameters/compressor - - - - zstd\nw /sys/module/zswap/parameters/max_pool_percent - - - - 15\nw /sys/module/zswap/parameters/enabled - - - - Y\n' | sudo tee /etc/tmpfiles.d/zswap.conf >/dev/null
 sudo mkdir -p /etc/systemd/system/fstrim.service.d
 printf '[Service]\nExecStart=\nExecStart=/sbin/fstrim --listed-in /etc/fstab:/proc/self/mountinfo --minimum 16M --verbose --quiet-unsupported\n' | sudo tee /etc/systemd/system/fstrim.service.d/10-nvme-minimum.conf >/dev/null
-sudo chmod 0644 /etc/ssh/sshd_config.d/99-z-keepalive.conf /etc/sysctl.d/90-dirty-writeback.conf /etc/systemd/system/fstrim.service.d/10-nvme-minimum.conf
-sudo sshd -t && sudo systemctl reload ssh && sudo sysctl --system && sudo systemctl daemon-reload
+sudo chmod 0644 /etc/ssh/sshd_config.d/99-z-keepalive.conf /etc/sysctl.d/90-dirty-writeback.conf /etc/tmpfiles.d/zswap.conf /etc/systemd/system/fstrim.service.d/10-nvme-minimum.conf
+sudo sshd -t && sudo systemctl reload ssh && sudo sysctl --system && sudo systemd-tmpfiles --create /etc/tmpfiles.d/zswap.conf && sudo systemctl daemon-reload
 ```
 
 ## Headless Chrome for agents
