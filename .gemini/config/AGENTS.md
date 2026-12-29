@@ -40,7 +40,7 @@ Verify everything done for maximal correctness: ensure no functional, visual, or
 
 - State the problem in one sentence before writing code. If you cannot, keep reading until you can.
 - Look for the representation (types, data model, invariant) under which the case stops being special. A new branch, flag, or special case is evidence the representation is wrong.
-- Delete before you add: first check whether removing or reusing something solves it.
+- Apply The Algorithm strictly in order: (1) question every requirement, (2) delete unnecessary parts or processes before adding (never cut safeguards), (3) simplify and optimize only what survives, (4) accelerate cycle time, (5) automate last—never optimize or automate what should not exist.
 - Choose the algorithm and data structure with the right complexity up front. That is design, not optimization.
 
 ## Engineering
