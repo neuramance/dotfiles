@@ -21,43 +21,120 @@ CACHE_BASENAMES = {
     "gradle-home",
     "warm-foundry-cache",
 }
+SKIP_DESCEND = {
+    ".git",
+    "node_modules",
+    ".venv",
+    ".venv-gpu",
+    "vendor",
+    "src",
+    "tests",
+    "crates",
+}
+DEEP_MTIME_DIRS = {
+    "debug",
+    "release",
+    "deps",
+    "incremental",
+    ".fingerprint",
+    "build",
+    "examples",
+}
 
 
 def root_usage():
     st = os.statvfs("/")
+    used = st.f_blocks - st.f_bfree
+    total = used + st.f_bavail
     free_gib = (st.f_bavail * st.f_frsize) / (1024**3)
-    used_pct = 100.0 * (st.f_blocks - st.f_bfree) / st.f_blocks
+    used_pct = (100.0 * used / total) if total > 0 else 100.0
     return free_gib, used_pct
 
 
-def active_process_text():
-    chunks = []
+def extract_cache_paths(raw_tokens):
+    paths = set()
+    for raw in raw_tokens:
+        if ".cache" not in raw:
+            continue
+        for eq_part in raw.split("="):
+            if ".cache" not in eq_part:
+                continue
+            for colon_part in eq_part.split(":"):
+                cleaned = colon_part.strip(" \t\r\n\"'")
+                if ".cache" in cleaned:
+                    paths.add(os.path.normpath(cleaned))
+    return paths
+
+
+def active_cache_paths():
+    paths = set()
     for entry in glob.glob("/proc/[0-9]*"):
         try:
-            cmd = open(f"{entry}/cmdline", "rb").read().replace(b"\x00", b" ").decode("utf-8", "ignore")
-            cwd = os.readlink(f"{entry}/cwd")
-            if ".cache" in cmd or ".cache" in cwd:
-                chunks.append(cmd + " " + cwd)
-        except Exception:
+            with open(f"{entry}/cmdline", "rb") as f:
+                cmd_parts = f.read().decode("utf-8", "ignore").split("\x00")
+            paths.update(extract_cache_paths(cmd_parts))
+        except OSError:
             pass
-    return "\n".join(chunks)
+        try:
+            cwd = os.readlink(f"{entry}/cwd")
+            if ".cache" in cwd:
+                paths.add(os.path.normpath(cwd))
+        except OSError:
+            pass
+        try:
+            with open(f"{entry}/environ", "rb") as f:
+                env_parts = f.read().decode("utf-8", "ignore").split("\x00")
+            for item in env_parts:
+                if ".cache" not in item:
+                    continue
+                val = item.split("=", 1)[1] if "=" in item else item
+                paths.update(extract_cache_paths([val]))
+        except OSError:
+            pass
+    return paths
 
 
-def latest_mtime(path):
+def matches_active_path(target, active_paths):
+    norm = os.path.normpath(target)
+    prefix = norm + os.sep
+    for tok in active_paths:
+        if tok == norm or tok.startswith(prefix):
+            return True
+    return False
+
+
+def is_candidate_active(path, parent, active_paths):
+    if matches_active_path(path, active_paths):
+        return True
+    if parent not in (MONEY_SPRINT_ROOT, USER_CACHE_ROOT):
+        return matches_active_path(parent, active_paths)
+    return False
+
+
+def latest_mtime(path, max_stats=512):
     newest = os.path.getmtime(path)
-    try:
-        with os.scandir(path) as it:
-            for i, entry in enumerate(it):
-                if i >= 64:
-                    break
-                try:
-                    mt = entry.stat(follow_symlinks=False).st_mtime
-                    if mt > newest:
-                        newest = mt
-                except OSError:
-                    pass
-    except OSError:
-        pass
+    budget = max_stats
+    stack = [(path, 0)]
+    while stack and budget > 0:
+        cur, depth = stack.pop()
+        try:
+            with os.scandir(cur) as it:
+                for entry in it:
+                    if budget <= 0:
+                        break
+                    budget -= 1
+                    try:
+                        st = entry.stat(follow_symlinks=False)
+                    except OSError:
+                        continue
+                    if st.st_mtime > newest:
+                        newest = st.st_mtime
+                    if depth < 2 and entry.is_dir(follow_symlinks=False):
+                        name = entry.name
+                        if name in DEEP_MTIME_DIRS or (depth == 0 and "-" in name):
+                            stack.append((entry.path, depth + 1))
+        except OSError:
+            continue
     return newest
 
 
@@ -68,19 +145,6 @@ def is_cache_dir_name(name):
         or name.endswith("-target")
         or name.startswith("go-cache")
     )
-
-
-SKIP_DESCEND = {
-    ".git",
-    "node_modules",
-    ".venv",
-    ".venv-gpu",
-    "vendor",
-    "src",
-    "tests",
-    "crates",
-    "repo",
-}
 
 
 def discover_candidates():
@@ -144,8 +208,8 @@ def main():
     skipped_recent = 0
 
     for path, parent in discover_candidates():
-        active = active_process_text()
-        if path in active or (parent not in (MONEY_SPRINT_ROOT, USER_CACHE_ROOT) and parent in active):
+        active_paths = active_cache_paths()
+        if is_candidate_active(path, parent, active_paths):
             skipped_active += 1
             continue
         try:
