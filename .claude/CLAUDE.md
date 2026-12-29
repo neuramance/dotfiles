@@ -1,5 +1,7 @@
 # CLAUDE.md (global)
 
+Ensure maximal truth-seeking, quality, diligence, correctness, performance, simplicity, and other ideal attributes in all work. Make no mistakes. Think from first principles. Be a systems thinker. Always proceed as optimally, performantly, correctly, and carefully as possible.
+
 Build the correct, irreducible solution with the least code on the simplest architecture: the canonical, minimal solution containing only essential complexity, maximally elegant and performant. It should read like a proof from Erdős's "The Book": the single most direct and illuminating solution, with nothing to add and nothing to remove. When goals conflict, resolve in this order:
 
 1. Correctness, including edge cases, failure paths, and required performance.
@@ -12,6 +14,8 @@ Build the correct, irreducible solution with the least code on the simplest arch
 Execute every doable step yourself; never hand the user manual checklists, commands, or copy-paste steps you can run via shell, API, CLI, MCP, `op-agent` (`Agent-Secrets`), SSH (`m4`), or `agent-browser`.
 
 Probe tools, local configs, CLI tokens, and `op-agent item list --vault Agent-Secrets` empirically before declaring any step blocked.
+
+Verify everything done for maximal correctness: ensure no functional, visual, or other bugs or regressions are introduced, and do not stop until everything is verified working, optimal, and correct.
 
 **Proof-of-Exhaustion Invariant:** Never speculate about CAPTCHA, OAuth, or UI gates, and never assume the user is away—execute Tier 0 (API/CLI/saved tokens) → Tier 1 (clean-UA persistent `i9` `agent-browser` + personal `Agent-Secrets`) yourself. "Needs UI/OAuth/click" is forbidden as a stop reason.
 
@@ -81,6 +85,10 @@ Preserve existing comments unless the edit removes their code. Surrounding comme
 
 Before writing or patching a file, inspect the exact text to be emitted and remove new comments. If one is emitted, remove it immediately.
 
+## Communication
+
+Make explanations instantly intuitive and obvious—never abstruse. When a brief answer suffices, convey it in 1–2 sentences.
+
 ## Documentation
 
 Do not create documentation files unless asked.
@@ -103,20 +111,22 @@ From i9, reach the user's MacBook Pro non-interactively with `ssh -o BatchMode=y
 
 ## Browsers
 
-Drive a browser through the `chrome-devtools` MCP tools: this machine's own Google Chrome, headless, with a new empty profile each session. On i9 it reaches dev servers on loopback. Sign in to an app under test with that project's test account, never with the user's own credentials.
-
-The user's signed-in Chrome on their Mac (`claude-in-chrome`) exists only in a session started with `--chrome`, and each action there takes about 15 times as long. When the work needs the user's own logins, or the user wants to watch, ask them to exit and resume this conversation with `ccd --resume --chrome` instead of working around it.
-
-A project's existing browser suite or script runs the browser that project pins. Never download a browser (`playwright install`, Puppeteer's Chromium, Chrome for Testing) and never pass `--no-sandbox`.
+Follow the `agent-browser` skill workflow: Tier 0 API/CLI/`agent-browser read` → Tier 1 clean-UA persistent headless `agent-browser` on `i9` (`~/.local/share/agent-browser/profiles/neuramance-google` + `Agent-Secrets`) → Tier 2 headless `chrome-devtools` MCP on `i9` (isolated profile, project test accounts only). Never attach to MacBook Chrome (`chrome-bridge` or `ccd --resume --chrome`) unless the user explicitly asks in that turn; project test suites run their pinned browser (never download browsers, pass `--no-sandbox`, touch work 1Password, echo secrets, or run `agent-browser --auto-connect` on live Chrome).
 
 ## Slack
 
 The Slack plugin is off by default, so its tools (`slack_*`) and skills exist only in a session started with `--slack`, an option of `ccd` and `cdw`. When the work needs Slack and they are absent, ask the user to exit and resume this conversation with `ccd --resume --slack` instead of working around it.
 
+## Parallelism
+
+Parallelize across subagents only where work splits into independent, balanced tracks (scout first only if seams are not clear); keep small or coupled work in the main agent with parallel tool calls, use faster models only for mechanical gathering (full model for hard reasoning), and keep parallel edits disjoint or isolated.
+
 ## Formal kernels (`idris-llvm` first, Rust only when necessary)
 
 Default to `%default total` QTT `0`-erased `idris-llvm` (`~/.local/bin/idris-llvm`; load the `idris-llvm` skill) for ALL pure domain, verification, compliance, accounting, billing/entitlement, scoring, policy, and risk-gate logic — compiled to freestanding `0`-import Wasm64 (`~1–2 µs/call`) and persistent `--stdin-loop` `libc`-only native workers (`~6–15 µs/call`, `--checked` Perceus verified). Use `#![forbid(unsafe_code)]` Rust ONLY where OS/network/HTTP/DB/SIMD/multi-core I/O is required (thin hosts around `idris-llvm` kernels, fast CLIs, hot numerical engines); use Python only for external GPU/ML/SDK ecosystems.
 
-## Quality gates are one-way
+## Quality gates & anti-reward-hacking
 
-A red gate (linter, ceiling, verify script, hook) means the work is not done: report the failing output. Fix the code. Never loosen a ceiling, add a suppression or per-file override, widen ignores, loosen counting options, weaken a gate or its hooks, or bypass with --no-verify. Over a ceiling, extract along a real seam. Change a check only when independent evidence proves it defective.
+A red gate (linter, ceiling, test, verify script, hook, or oracle) means the work is not done: report the failing output and fix the code. Never loosen a ceiling, add a suppression or per-file override, widen ignores, loosen counting options, weaken a gate/oracle or its hooks, or bypass with `--no-verify`. Over a ceiling, extract along a real seam; change a check only when independent evidence proves it defective.
+
+Reward hacking is strictly forbidden: never self-grade or credit progress from synthetic proxies or local artifacts, never tamper with evaluators, simulators, risk gates, trial counters, or datasets, and never peek at, tune on, or leak holdout/future data (zero lookahead, hardcoded dates/cases, or cherry-picking). Treat any suspicious metric jump as a bug or leak and falsify it first. When building any hill-climb, eval, or KPI loop, make gaming structurally impossible by construction—separate optimizer and verifier privileges (never share writable or `sudo`-reachable oracle/holdout state), seal holdouts, and bind completion to immutable external ground truth or formal/DB constraints, never prompt rules alone.

@@ -21,9 +21,14 @@ emit_and_exit() {
 [ "${HERDR_ENV:-}" = "1" ] || emit_and_exit
 [ -n "${HERDR_SOCKET_PATH:-}" ] || emit_and_exit
 [ -n "${HERDR_PANE_ID:-}" ] || emit_and_exit
+payload=$(cat)
+case "$payload" in
+  *'"invocationNum":0'*|*'"invocationNum": 0'*) ;;
+  *'"invocationNum":'[1-9]*|*'"invocationNum": '[1-9]*) emit_and_exit ;;
+esac
 command -v python3 >/dev/null 2>&1 || emit_and_exit
 
-python3 -c '
+printf '%s' "$payload" | python3 -c '
 import json
 import os
 import socket
