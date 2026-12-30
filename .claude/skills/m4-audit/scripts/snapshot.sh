@@ -57,7 +57,7 @@ awk -v gpu="${gpu:-?}" -v milliwatts="$milliwatts" -v written="$((written_after 
     printf "%s; disk writes %.1f MB/s\nGPU %s%% at the end of the window; system power %s (battery telemetry, refreshed about once a minute)\n", cpu, written / window / 1e6, gpu, watts
     printf "%s\nsince boot: %s\n", memory, swaps
   }' <<<"$top_out"
-echo "process trees: each child of launchd, herdr, tmux or a terminal with its descendants. NOW is % of one core over the window,"
+echo "process trees: each child of launchd, nerdr, tmux or a terminal with its descendants. NOW is % of one core over the window,"
 echo "AVG the lifetime CPU of its live processes over the root's age (sleep included), MiB the memory footprint Activity Monitor shows."
 echo "A login or shell root is labelled by its largest descendant, after '>'."
 echo " NOW%  AVG%    MiB    PID USER         AGE  ROOT"
@@ -104,7 +104,7 @@ echo " NOW%  AVG%    MiB    PID USER         AGE  ROOT"
     children[$3] = children[$3] " " pid
     $1 = $2 = $3 = $4 = $5 = $6 = $7 = ""
     cmd[pid] = substr($0, 8)
-    if (pid == 1 || cmd[pid] ~ /^([^ ]*\/herdr server( |$)|tmux|\/Users\/[^\/]+\/Library\/Application Support\/iTerm2\/iTermServer)|\/(Terminal|Ghostty)\.app\/Contents\/MacOS\/[^\/]*$/) hub[pid] = 1
+    if (pid == 1 || cmd[pid] ~ /^([^ ]*\/(herdr|nerdr) server( |$)|tmux|\/Users\/[^\/]+\/Library\/Application Support\/iTerm2\/iTermServer)|\/(Terminal|Ghostty)\.app\/Contents\/MacOS\/[^\/]*$/) hub[pid] = 1
   }
   END {
     printf "%5.0f %5s %6.0f %6s %-9.9s %7s  %s\n", cpu[0], "-", mem[0], 0, "root", "-", "kernel_task (the kernel; not in ps)"

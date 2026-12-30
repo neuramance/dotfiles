@@ -46,14 +46,14 @@ timeout -v 10 df -h -t tmpfs | awk 'NR == 1 || $3 ~ /G$/'
 sudo -n timeout -v 60 du -xh -d 1 -t 100M /tmp | sort -h -r | head -11
 
 section process-trees
-echo "    MiB      PID USER         AGE  ROOT (a child of init, user systemd, herdr server or containerd-shim)"
+echo "    MiB      PID USER         AGE  ROOT (a child of init, user systemd, nerdr server or containerd-shim)"
 timeout -v 10 ps -eo pid=,ppid=,uid=,user=,etimes=,rss=,args= | awk '
   {
     pid = $1; parent[pid] = $2; uid[pid] = $3; user[pid] = $4; age[pid] = $5; rss[pid] = $6
     children[$2] = children[$2] " " pid
     $1 = $2 = $3 = $4 = $5 = $6 = ""
     cmd[pid] = substr($0, 7)
-    if (pid == 1 || cmd[pid] ~ /systemd --user$|herdr server$|containerd-shim/) hub[pid] = 1
+    if (pid == 1 || cmd[pid] ~ /systemd --user$|(herdr|nerdr) server$|containerd-shim/) hub[pid] = 1
   }
   function tree(p,   kids, n, i, sum) {
     sum = rss[p]

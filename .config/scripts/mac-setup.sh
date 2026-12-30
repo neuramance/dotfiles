@@ -40,11 +40,11 @@ else
   brew install --cask 1password-cli
 fi
 
-if [[ -x "$HOME/.local/bin/herdr" ]]; then
-  echo "herdr already installed."
+if [[ -x "$HOME/.local/bin/nerdr" ]]; then
+  echo "nerdr already installed."
 else
-  echo "Installing herdr..."
-  "$HOME/.local/bin/herdr-fork-install"
+  echo "Installing nerdr..."
+  "$HOME/.local/bin/nerdr-install"
 fi
 
 # --- Global npm CLIs -------------------------------------------------------

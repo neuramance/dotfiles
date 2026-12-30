@@ -95,7 +95,7 @@ Do not create documentation files unless asked.
 
 ## File paths
 
-When you point the user to a file, write its absolute path. Sessions often run over SSH inside herdr, where iTerm2 opens only absolute paths on Cmd-click.
+When you point the user to a file, write its absolute path. Sessions often run over SSH inside nerdr, where iTerm2 opens only absolute paths on Cmd-click.
 
 ## Dev servers
 

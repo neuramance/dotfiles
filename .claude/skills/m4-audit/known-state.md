@@ -19,7 +19,7 @@ Facts and decisions that earlier audits recorded, which change how audit signals
 
 ## Expected processes and services
 
-- Agent sessions run in herdr panes, iTerm2, and Ghostty tabs. `herdr server`, `codex app-server daemon`, `op daemon` (1Password CLI), and `keyboxd` (GnuPG) run detached by design.
+- Agent sessions run in nerdr panes, iTerm2, and Ghostty tabs. `nerdr server` (or legacy `herdr server`), `codex app-server daemon`, `op daemon` (1Password CLI), and `keyboxd` (GnuPG) run detached by design.
 - Each working Claude Code session renews a `caffeinate -i -t 300` child, and Codex sets `prevent_idle_sleep = true`, so their idle-sleep assertions are expected while agents work.
 - Dev servers started by agent sessions (`bun run dev`, which runs `next-server`) can outlive the session; judge each by the evidence rules, never by detachment alone. On ports 3000-3099 the `i9-tunnel` holds 127.0.0.1 and ::1, so `localhost` reaches i9.
 - Docker Desktop 4.71.0 keeps `com.docker.backend` and its UI running. Its Linux VM uses Apple's Virtualization framework with 16 CPUs, `MemoryMiB` 16384, and Rosetta for amd64 images; its log (`com.docker.virtualization.log` under `~/Library/Containers/com.docker.docker/Data/log/host`) records VM starts from 2026-04-27 to 2026-10-06. Resource Saver stops the VM after 5 minutes idle, and `docker desktop status` then reports `stopped`. Its `idlemetrics` log line recorded 174 h 39 m of VM compute over 654 h 10 m of running time at its 2026-10-06 stop, about 27% of one core while running. `Docker.raw` is sparse: 24 GiB allocated of 926 GiB.

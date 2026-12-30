@@ -113,7 +113,7 @@
 !.local/bin/wifi-speed
 !.local/bin/open-remote
 !.local/bin/turbo-gate
-!.local/bin/herdr-fork-install
+!.local/bin/nerdr-install
 !.local/bin/idris-llvm
 !.local/bin/rust2idris
 !.local/bin/service-guard
