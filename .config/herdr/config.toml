@@ -5,21 +5,46 @@ name = "catppuccin"
 auto_switch = true
 
 [theme.custom.light]
-panel_bg = "#ffffff"
+panel_bg = "#f4f4f6"
+sidebar_bg = "#f4f4f6"
+active_row_bg = "#e4e4e8"
+selection_bg = "#d8d8de"
+surface0 = "#e2e2e6"
+surface1 = "#d4d4da"
+surface_dim = "#d0d0d6"
 accent = "#000000"
-surface0 = "#d4d4d4"
-overlay0 = "#000000"
-overlay1 = "#000000"
-yellow = "#e36600"
+text = "#090d16"
+subtext0 = "#3f3f46"
+overlay1 = "#52525b"
+overlay0 = "#71717a"
+mauve = "#71717a"
+red = "#dc2626"
+yellow = "#a16207"
+teal = "#16a34a"
+green = "#16a34a"
+blue = "#2563eb"
+peach = "#a16207"
 
 [theme.custom.dark]
 panel_bg = "#111111"
+sidebar_bg = "#111111"
+active_row_bg = "#1f1f22"
+selection_bg = "#2a2a2e"
+surface0 = "#242428"
+surface1 = "#2a2a2e"
+surface_dim = "#262629"
 accent = "#ffffff"
-surface0 = "#3c3c3c"
-surface_dim = "#b0b0b0"
-overlay0 = "#ffffff"
-overlay1 = "#ffffff"
-yellow = "#ff8e00"
+text = "#ffffff"
+subtext0 = "#cccccc"
+overlay1 = "#a0a0a8"
+overlay0 = "#777777"
+mauve = "#888888"
+red = "#f87171"
+yellow = "#facc15"
+teal = "#4ade80"
+green = "#4ade80"
+blue = "#60a5fa"
+peach = "#facc15"
 
 [keys]
 prefix = "backtick"
@@ -52,8 +77,14 @@ show_agent_status_on_tabs = true
 show_terminal_title_on_tabs = true
 show_endpoint_indicator_on_tabs = true
 show_tab_numbers_on_tabs = true
-tab_padding = 0
+tab_padding = 1
 new_tab_button = false
+pane_outer_borders = false
+pane_gaps = false
+
+[ui.sidebar.spaces]
+rows = [["state_icon", "workspace"]]
 
 [ui.sound]
 enabled = false
+ui_enabled = true

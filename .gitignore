@@ -63,6 +63,10 @@
 !.gemini/config/mcp_config.json
 !.gemini/config/skills
 !.config/
+!.config/agent-sounds/
+!.config/agent-sounds/src/
+!.config/agent-sounds/src/agent-sound-cli.rs
+!.config/agent-sounds/src/agent-sound-daemon.rs
 !.config/fastfetch/
 !.config/fastfetch/**
 # logo.png is an untracked per-host symlink — link it to a tracked logo.<host>.png by hand

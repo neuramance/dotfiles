@@ -42,6 +42,16 @@
           }
         ]
       }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "command": "$HOME/.claude/play-notification.sh mark",
+            "type": "command"
+          }
+        ]
+      }
     ]
   }
 }

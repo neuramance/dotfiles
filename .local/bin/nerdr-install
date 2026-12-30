@@ -32,10 +32,36 @@ cd "$source"
 ZIG="$zig" CARGO_TARGET_DIR="$cache/target" cargo build --release --locked
 
 install -m 755 "$cache/target/release/herdr" "$bin/nerdr.new"
+probe_json="$("$bin/nerdr.new" status --json 2>/dev/null || true)"
+if [[ $probe_json != *'"socket"'* || $probe_json == *'/herdr-dev/'* || $probe_json == *'\herdr-dev\'* ]]; then
+  rm -f "$bin/nerdr.new"
+  echo "nerdr-install: refusing to install binary targeting herdr-dev or invalid status output" >&2
+  exit 1
+fi
 mv -f "$bin/nerdr.new" "$bin/nerdr"
+rm -f "$cache/is-dev-binary" "$cache/last-server-tree.sha256" "$bin/nerdr.release"
 echo "nerdr-install: installed $(git rev-parse --short HEAD) as $("$bin/nerdr" --version)"
 
 status_json=$("$bin/nerdr" status --json 2>/dev/null || true)
 if [[ $status_json == *'"running":true'* && $status_json == *'"live_handoff":true'* ]]; then
   "$bin/nerdr" server live-handoff --import-exe "$bin/nerdr"
+fi
+
+clients_dir="${XDG_CONFIG_HOME:-$HOME/.config}/herdr/clients"
+if [[ -d $clients_dir ]]; then
+  for pidfile in "$clients_dir"/*; do
+    [[ -e $pidfile ]] || continue
+    pid="$(basename "$pidfile")"
+    [[ $pid =~ ^[0-9]+$ ]] || { rm -f "$pidfile"; continue; }
+    if ! kill -0 "$pid" 2>/dev/null; then
+      rm -f "$pidfile"
+      continue
+    fi
+    comm="$(ps -p "$pid" -o comm= 2>/dev/null || true)"
+    if [[ $comm == *nerdr* || $comm == *herdr* ]]; then
+      kill -USR1 "$pid" 2>/dev/null || true
+    else
+      rm -f "$pidfile"
+    fi
+  done
 fi
