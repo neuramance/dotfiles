@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-herdr=(perl -e 'alarm shift; exec @ARGV or die "$ARGV[0]: $!\n"' 2 "$HERDR_BIN_PATH")
+bin="${HERDR_BIN_PATH:-}"
+[[ -x "$bin" ]] || bin="$(command -v nerdr || command -v herdr)"
+herdr=(perl -e 'alarm shift; exec @ARGV or die "$ARGV[0]: $!\n"' 2 "$bin")
 
 exec 9<"$0"
 perl -e 'alarm 2; flock STDIN, 2 or die "flock: $!\n"' <&9
