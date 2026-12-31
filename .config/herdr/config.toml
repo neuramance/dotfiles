@@ -88,3 +88,6 @@ rows = [["state_icon", "workspace"]]
 [ui.sound]
 enabled = false
 ui_enabled = true
+
+[ui.pulse]
+feed_url = "http://127.0.0.1:3039/pulse"
