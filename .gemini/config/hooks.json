@@ -50,6 +50,50 @@
       }
     ]
   },
+  "model-routing-guard": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "$HOME/.gemini/config/hooks/model-routing-guard.sh subagent",
+            "timeout": 5,
+            "type": "command"
+          }
+        ],
+        "matcher": "invoke_subagent"
+      },
+      {
+        "hooks": [
+          {
+            "command": "$HOME/.gemini/config/hooks/model-routing-guard.sh workflow",
+            "timeout": 5,
+            "type": "command"
+          }
+        ],
+        "matcher": "run_workflow"
+      },
+      {
+        "hooks": [
+          {
+            "command": "$HOME/.gemini/config/hooks/model-routing-guard.sh swarm",
+            "timeout": 5,
+            "type": "command"
+          }
+        ],
+        "matcher": "swarm"
+      },
+      {
+        "hooks": [
+          {
+            "command": "$HOME/.gemini/config/hooks/model-routing-guard.sh command",
+            "timeout": 5,
+            "type": "command"
+          }
+        ],
+        "matcher": "run_command"
+      }
+    ]
+  },
   "money-kpi-board-sync": {
     "Stop": [
       {

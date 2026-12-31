@@ -59,6 +59,7 @@
 !.gemini/config/hooks/browser-guard.sh
 !.gemini/config/hooks/execution-ownership-guard.sh
 !.gemini/config/hooks/herdr-agent-state.sh
+!.gemini/config/hooks/model-routing-guard.sh
 !.gemini/config/hooks.json
 !.gemini/config/mcp_config.json
 !.gemini/config/skills

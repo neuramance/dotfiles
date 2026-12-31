@@ -114,6 +114,7 @@ Execute web/browser tasks on `i9` yourself — never hand the user manual steps 
 Parallelize across subagents only where work splits into independent, balanced tracks (scout first only if seams are not clear); keep small or coupled work in the main agent with parallel tool calls, use faster models only for mechanical gathering (full model for hard reasoning), and keep parallel edits disjoint or isolated.
 
 - Antigravity mapping: `invoke_subagent` (`flash` for mechanical gathering, `inherit` for hard reasoning); `workspace: "inherit"` for disjoint files, `workspace: "branch"` only when writers would collide (integrate before cleanup); `run_workflow` for large uniform fan-outs (8+ items).
+- Antigravity model routing: never pass `"model": "pro"` (or omit `"model"`) in `ConversationService/CreateConversation` or `agentapi new-conversation`, never pass `Model: "pro"` to `invoke_subagent` or `model="pro"` in `run_workflow`, and never target deprecated `gemini-4-argon` (`model-routing-guard` enforces this). Always use `"inherit"` for subagents/workflows/swarms or an explicit model ID (`gemini-4-neon-xhigh` for coding/agentic work, `gemini-4-carbon-high` for heaviest deep reasoning).
 
 ## Formal kernels (`idris-llvm` first, Rust only when necessary)
 
