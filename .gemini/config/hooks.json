@@ -60,13 +60,6 @@
     ]
   },
   "notification-sound": {
-    "PreInvocation": [
-      {
-        "command": "$HOME/.claude/play-notification.sh mark",
-        "timeout": 5,
-        "type": "command"
-      }
-    ],
     "PreToolUse": [
       {
         "hooks": [

@@ -32,31 +32,6 @@ fn now_ms() -> u64 {
         .map_or(0, |d| d.as_millis() as u64)
 }
 
-fn sanitize_key(raw: &str) -> String {
-    let mut out = String::with_capacity(raw.len().min(64));
-    for ch in raw.chars().take(64) {
-        if ch.is_ascii_alphanumeric() || matches!(ch, '_' | '.' | '-') {
-            out.push(ch);
-        } else {
-            out.push('_');
-        }
-    }
-    if out.is_empty() {
-        "default".to_owned()
-    } else {
-        out
-    }
-}
-
-fn fnv1a_64(bytes: &[u8]) -> u64 {
-    let mut h = 0xcbf29ce484222325u64;
-    for &b in bytes {
-        h ^= u64::from(b);
-        h = h.wrapping_mul(0x100000001b3);
-    }
-    h
-}
-
 fn send_socket_command(stream: &mut (impl Read + Write), name: &str) -> bool {
     if stream.write_all(format!("{name}\n").as_bytes()).is_err() {
         return false;
@@ -181,13 +156,6 @@ impl JsonVal {
     fn as_bool(&self) -> Option<bool> {
         match self {
             Self::Bool(b) => Some(*b),
-            _ => None,
-        }
-    }
-
-    fn as_u64(&self) -> Option<u64> {
-        match self {
-            Self::Num(n) if *n >= 0.0 => Some(*n as u64),
             _ => None,
         }
     }
@@ -405,64 +373,18 @@ fn lock_dir() -> PathBuf {
     dir
 }
 
-fn read_turn_file(path: &Path) -> Option<(u64, u64, String)> {
-    let content = fs::read_to_string(path).ok()?;
-    let mut parts = content.split_whitespace();
-    let start: u64 = parts.next()?.parse().ok()?;
-    let sig: u64 = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0);
-    let state = parts.next().unwrap_or("").to_owned();
-    Some((start, sig, state))
-}
-
 fn run_hook(mark_mode: bool) -> i32 {
-    let dir = lock_dir();
+    if mark_mode {
+        println!("{{}}");
+        return 0;
+    }
+
     let mut input = String::new();
     let _ = io::stdin().read_to_string(&mut input);
     let obj = match JsonParser::new(&input).parse_value() {
         Some(JsonVal::Obj(map)) => map,
         _ => HashMap::new(),
     };
-
-    if mark_mode {
-        if obj
-            .get("invocationNum")
-            .and_then(JsonVal::as_u64)
-            .is_some_and(|n| n > 0)
-        {
-            println!("{{}}");
-            return 0;
-        }
-        let session_raw = first_truthy(
-            &obj,
-            &[
-                "conversationId",
-                "session_id",
-                "thread_id",
-                "transcript_path",
-                "transcriptPath",
-            ],
-        )
-        .map(JsonVal::to_flat_string)
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "default".to_owned());
-        let prompt_text = first_truthy(&obj, &["lastUserInput", "prompt"])
-            .map(JsonVal::to_flat_string)
-            .unwrap_or_default();
-        let session_key = sanitize_key(&session_raw);
-        let turn_file = dir.join(format!("turn_{session_key}"));
-        let now = now_ms();
-        let prompt_sig = fnv1a_64(prompt_text.as_bytes());
-        if let Some((prev_start, prev_sig, prev_state)) = read_turn_file(&turn_file) {
-            if prev_state == "bg_pending" && !prompt_text.is_empty() && prev_sig == prompt_sig {
-                let _ = fs::write(&turn_file, format!("{prev_start} {prev_sig} active\n"));
-                println!("{{}}");
-                return 0;
-            }
-        }
-        let _ = fs::write(&turn_file, format!("{now} {prompt_sig} active\n"));
-        println!("{{}}");
-        return 0;
-    }
 
     let event = first_truthy(&obj, &["hook_event_name", "hookEventName"])
         .map(JsonVal::to_flat_string)
@@ -481,38 +403,15 @@ fn run_hook(mark_mode: bool) -> i32 {
     let term_reason = first_truthy(&obj, &["terminationReason", "termination_reason"])
         .map(JsonVal::to_flat_string)
         .unwrap_or_default();
-    let session_raw = first_truthy(
-        &obj,
-        &[
-            "conversationId",
-            "session_id",
-            "thread_id",
-            "transcript_path",
-            "transcriptPath",
-        ],
-    )
-    .map(JsonVal::to_flat_string)
-    .filter(|s| !s.is_empty())
-    .unwrap_or_else(|| "default".to_owned());
     let fully_idle = obj.get("fullyIdle").and_then(JsonVal::as_bool);
 
-    let session_key = sanitize_key(&session_raw);
-    let turn_file = dir.join(format!("turn_{session_key}"));
-
-    if notif_type == "idle_prompt" {
-        println!("{{}}");
-        return 0;
-    }
-    if term_reason == "USER_CANCELED" {
-        let _ = fs::remove_file(&turn_file);
+    if notif_type == "idle_prompt" || term_reason == "USER_CANCELED" {
         println!("{{}}");
         return 0;
     }
 
     let mut done_sound = "poe2-divine-orb".to_owned();
-    let mut soft_sound = "poe2-alert-3".to_owned();
     let mut attention_sound = "poe2-trade-woop".to_owned();
-    let mut deep_work_seconds: u64 = 20;
 
     let config_file = home_dir().join(".config/agent-sounds/config.env");
     if let Ok(contents) = fs::read_to_string(&config_file) {
@@ -523,55 +422,20 @@ fn run_hook(mark_mode: bool) -> i32 {
             };
             match key {
                 "DONE_SOUND" if valid_slug(val) => done_sound = val.to_owned(),
-                "SOFT_SOUND" if valid_slug(val) => soft_sound = val.to_owned(),
                 "ATTENTION_SOUND" if valid_slug(val) => attention_sound = val.to_owned(),
-                "DEEP_WORK_SECONDS" => {
-                    if let Ok(secs) = val.parse::<u64>() {
-                        if secs <= 9999 {
-                            deep_work_seconds = secs;
-                        }
-                    }
-                }
                 _ => {}
             }
         }
     }
 
-    let now = now_ms();
     let (mut sound, priority): (String, u8) = match event.as_str() {
         "Notification" | "PermissionRequest" | "PreToolUse" => (attention_sound, 3),
         _ => {
             if fully_idle == Some(false) {
-                if let Some((prev_start, prev_sig, _)) = read_turn_file(&turn_file) {
-                    let _ = fs::write(&turn_file, format!("{prev_start} {prev_sig} bg_pending\n"));
-                } else {
-                    let _ = fs::write(&turn_file, format!("{now} 0 bg_pending\n"));
-                }
-                (soft_sound, 1)
-            } else {
-                let mut elapsed_ms: Option<u64> = None;
-                if let Ok(raw) = env::var("AGENT_SOUND_ELAPSED_SECONDS") {
-                    if let Ok(secs) = raw.parse::<u64>() {
-                        if secs <= 999_999 {
-                            elapsed_ms = Some(secs * 1000);
-                        }
-                    }
-                } else if let Some((start_ms, _, _)) = read_turn_file(&turn_file) {
-                    let _ = fs::remove_file(&turn_file);
-                    if now >= start_ms {
-                        let diff = now - start_ms;
-                        if diff < 86_400_000 {
-                            elapsed_ms = Some(diff);
-                        }
-                    }
-                }
-                let deep_work_ms = deep_work_seconds * 1000;
-                if elapsed_ms.is_some_and(|ms| ms < deep_work_ms) {
-                    (soft_sound, 1)
-                } else {
-                    (done_sound, 2)
-                }
+                println!("{{}}");
+                return 0;
             }
+            (done_sound, 2)
         }
     };
 
@@ -581,6 +445,8 @@ fn run_hook(mark_mode: bool) -> i32 {
         }
     }
 
+    let dir = lock_dir();
+    let now = now_ms();
     let mut should_play = true;
     if env::var("AGENT_SOUND_BYPASS_DEBOUNCE").as_deref() != Ok("1") {
         let lock_file = dir.join("play_notification_last");
