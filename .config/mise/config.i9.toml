@@ -4,6 +4,7 @@ idiomatic_version_file_enable_tools = ["node", "bun"]
 [tools]
 1password-cli = "2.44.0"
 bun = "1.4.2"
+just = "1.60.0"
 node = "24.21.0"
 "npm:agent-browser" = "0.45.0"
 "npm:chrome-devtools-mcp" = "1.17.0"
